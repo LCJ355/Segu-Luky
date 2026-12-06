@@ -1,0 +1,125 @@
+INTEROPERABILIDAD SEGU-LUKY <-> INTERCOM-LUKY
+==============================================
+Estudio (07/09/2026). Estado: documento de decision, sin cambios de codigo.
+
+1) OBJETIVO Y ALCANCE
+---------------------
+Mantener DOS aplicaciones independientes que conviven instaladas:
+  - Segu-Luky      (com.intercom.segluky)   : SOS / deteccion de caidas,
+                                              monitor 24/7.
+  - InterCOM-Luky  (com.intercom.lukymoto)  : intercomunicador de moto
+                                              (VOX/PTT/duplex), sala/grupo,
+                                              mapa.
+Cada app conserva su nombre, applicationId y firma actuales. NO se fusiona
+codigo en un solo APK.
+
+2) ESTADO ACTUAL
+----------------
+- Segu-Luky ya detecta a InterCOM (paquete com.intercom.lukymoto): fila
+  "INTERCOM OK/--" en ESTADO y boton "ABRIR INTERCOM" en Instrucciones
+  (IntercomInstallation.kt).
+- InterCOM-Luky no conoce a Segu: no la consulta ni la lanza.
+- Firmas distintas; se instalan por separado.
+
+3) CAPACIDADES CRUZADAS EVALUADAS Y DECISION
+--------------------------------------------
+Se evaluaron cuatro capacidades posibles:
+
+  A) Lanzarse mutuamente (botones de apertura cruzada).
+     -> DESCARTADA por ahora.
+  B) Boton SOS en InterCOM que lanza Segu y arranca la cuenta atras.
+     -> DESCARTADA por ahora.
+  C) "SOS avisa en la sala": Segu abre InterCOM en la sala/mapa del grupo
+     pasando el room (Segu guardaria la sala como preferencia).
+     -> DESCARTADA por ahora.
+  D) PRIORIDAD DE AUDIO ANTE LLAMADA REAL (UNICA SELECCIONADA):
+     InterCOM cede el audio (SCO/fake-call/microfono) cuando hay una
+     llamada telefonica REAL en curso, para que la llamada SOS de Segu se
+     oiga en el casco y en el movil.
+     -> SELECCIONADA como objetivo, pero SU IMPLEMENTACION SE POSPONE.
+
+4) REQUISITOS TECNICOS FUTUROS (para cuando se implemente D)
+------------------------------------------------------------
+Implementar en InterCOM-Luky (sin tocar Segu):
+  - PhoneStateListener via TelephonyManager con permiso READ_PHONE_STATE.
+  - Al detectar llamada real ajena (OFFHOOK/RINGING): pausar la sesion de
+    intercom, liberar SCO/audio y cancelar/ocultar el fake-call.
+  - Al colgar (IDLE): restaurar el estado previo del intercom.
+Puntos de codigo implicados en InterCOM:
+  - SCOAudioManager.kt (captura/reproduccion, rutas SCO 293-364 y 566-697).
+  - FakeCallManager.kt (llamada fantasma 39-65).
+Riesgo a validar en OPPO:
+  - Distinguir la llamada SOS REAL del fake-call PROPIO de InterCOM para no
+    pausarse ante su propia llamada fantasma.
+
+5) ALTERNATIVAS DESCARTADAS Y MOTIVO
+------------------------------------
+- Fusion en un solo APK: contradice mantener instalaciones independientes;
+  ademas exige unificar Application/Hilt/Firebase/launcher, resolver dos
+  motores de audio en un proceso y cambiar firma.
+- A/B/C: requieren visibilidad de paquetes cruzada, acciones/contratos
+  nuevos y gestion del room; se descartan por alcance actual.
+
+6) LIMITACIONES DE PLATAFORMA
+-----------------------------
+- Una app no puede iniciar de forma fiable en segundo plano el
+  servicio/foreground de la otra; los lanzamientos cruzados deben originarse
+  en primer plano (boton tocado, notificacion).
+- Sin permisos de firma compartida (firmas distintas): solo acciones
+  explicitas con paquete y extras; no exponer datos sensibles.
+- El SCO del fake-call de InterCOM puede capturar el casco mientras no se
+  implemente la cesion de audio (punto D).
+
+7) PRUEBA PENDIENTE EN OPPO (cuando se implemente D)
+----------------------------------------------------
+- Lanzar SOS real desde Segu y comprobar que suena por casco y altavoz.
+- Verificar que el intercom se pausa durante la llamada y reanuda al colgar.
+- Verificar que el fake-call propio no dispara la pausa.
+
+8) IMPLEMENTADO EN V-1.46s / INTERCOM V-4.1: AVISO DE VOZ ENTRE MOTORISTAS
+--------------------------------------------------------------------------
+Objetivo: cuando Segu-Luky termina la cuenta atras del SOS, los demas
+motoristas oyen por el casco "Posible accidente de motorista".
+
+Contrato (ContentProvider, sin firma compartida y sin permisos propios):
+  Autoridad: com.intercom.lukymoto.bridge   (android:exported="true")
+  - query content://com.intercom.lukymoto.bridge/status
+      Una fila con: active (1/0), group (codigo de sala o vacio),
+      peers (motoristas conectados) y version (versionName de InterCOM).
+      active=1 significa que el servicio de InterCOM esta encendido y puede
+      difundir; no exige tener grupo abierto.
+  - call("notice", texto)  con arg o extra "text"
+      Devuelve: sent (true si lo recibio algun motorista), peers y notice.
+      Difunde por WebRTC (grupo por datos) y por INTERCOM WiFi a la vez.
+
+Camino del aviso:
+  1. Segu-Luky: SafetyMonitorService.dispatchIntercomNotice() al cerrar el SOS.
+     IntercomInstallation.sendNotice() llama al proveedor.
+  2. InterCOM: IntercomBridgeProvider -> IntercomService.publishNotice().
+     WebRTC: canal de datos "notice" a cada peer conectado.
+     INTERCOM WiFi: paquete UDP tipo LAN_MSG_NOTICE=6 (magic FF 53 47 4E,
+     tipo, longitud big-endian de 2 bytes y texto UTF-8), enviado en broadcast
+     y en barrido de subred porque algunos moviles descartan el broadcast.
+  3. Cada movil que lo recibe lo habla (NoticeAnnouncer, TTS siempre activo en
+     emergencias) y descarta el mismo texto repetido dentro de 2 s, para no
+     decir dos veces el aviso que vuelve por la red local.
+
+Correccion importante en InterCOM: el ContentProvider se ejecuta en el hilo
+principal y el envio UDP lanzaba NetworkOnMainThreadException, con lo que el
+aviso no salia por INTERCOM WiFi. La difusion se hace ahora en un hilo propio
+("intercom-bridge-notice") y el registro muestra lanTx=true cuando el paquete
+sale.
+
+Estados de la luz INTERCOM en Segu-Luky (Informacion > Como usar):
+  gris    = InterCOM no instalado.
+  naranja = instalado, intercom apagado (el aviso solo suena en este movil).
+  verde   = instalado y encendido (el aviso llega a los demas motoristas).
+Botones: ACTUALIZAR (relee el estado), ABRIR (abre InterCOM) y PROBAR AVISO.
+
+Verificado en el OPPO con InterCOM V-4.1: naranja con el servicio apagado,
+verde tras encenderlo, y al probar el aviso el registro de InterCOM muestra
+"notice tx webrtc=0 lan=0 lanTx=true len=30".
+
+Pendiente (opcional): InterCOM solo publica "group" si se arranco el uso de
+ubicacion con sala; mientras tanto el codigo de grupo aparece vacio aunque el
+estado sea verde.

@@ -1,0 +1,3358 @@
+SEGU-LUKY V-1.12s
+BITACORA DE ACTUALIZACIONES Y PRUEBAS
+
+Ultima actualizacion: 05/11/2026
+Estado: release de evolucion V-1.12s - fiabilidad del despacho SOS, alarmas
+exactas, voz reactivable, gesto global declarado y limpieza de codigo.
+
+Nota de versionado: a partir de ahora se usa el formato V-1.xxs
+(versionName "1.12s", versionCode 4). Siguiente incremento: 1.13s, etc.
+
+CAMBIO MAS RECIENTE: FIABILIDAD SOS, LLAMADAS Y RECUPERACION (05/11/2026)
+-------------------------------------------------------------------------
+- Despacho persistente con pasos WHATSAPP -> CALLS; funciona aunque no haya
+  contactos de llamada y se reanuda al arrancar el servicio.
+- Watchdog de avisos SOS: reintenta la cola de WhatsApp y evita que una cabeza
+  PROCESSING/SENT/FAILED bloquee al resto.
+- Alarmas duplicadas/tardias ya no destruyen el monitor ni el despacho.
+- Llamadas: OFFHOOK ya no se interpreta como "respondida". Se espera al fin de
+  llamada, se considera atendida una llamada conectada >=3 s y no se corta antes
+  de 5 min. ANSWER_PHONE_CALLS opcional para colgar y avanzar.
+- Alarmas exactas: permiso SCHEDULE_EXACT_ALARM + tarjeta de estado en
+  Configuracion; fallback inexacto registrado.
+- FGS de ubicacion con fallback a specialUse si Android rechaza el arranque en
+  segundo plano.
+- Candidato de caida: enciende pantalla y pasa GPS a 2 s; al expirar/abortar
+  vuelve a 20 s / 25 m.
+- Voz: activarla con el monitor en marcha arranca la captura; el fallo de
+  AudioRecord ya no deja un bucle ocupado.
+- WhatsApp manual: una notificacion por contacto (hasta 5).
+- Gesto global de accesibilidad declarado en el manifest (Android 12+), con
+  tarjeta de estado.
+- Eliminado codigo muerto (medidor de voz duplicado, GateRow, condiciones SOS
+  antiguas, openWhatsApp).
+- Tests: 61 (nuevos EscalationPolicy, ContactsRepository, WhatsAppAutoSend).
+- Lint y CI anadidos; version 1.12s / versionCode 4.
+
+CAMBIO ANTERIOR: ENVIO AUTOMATICO (SMS) Y REQUISITOS WHATSAPP (15/09/2026)
+-----------------------------------------------------------------------------
+- Nuevo interruptor "SMS SOS AUTOMATICO": envia por SMS (SmsManager) el mensaje
+  con el enlace de Maps a TODOS los contactos, SIN confirmacion y con pantalla
+  apagada o bloqueada. Requiere permiso SEND_SMS (se pide al activarlo).
+  Es la via realmente automatica; puede tener coste de operador.
+- WhatsApp automatico: se aclaran los DOS permisos que necesita y se muestran
+  su estado en la tarjeta ENVIO AUTO WHATSAPP:
+    * Accesibilidad "Envio SOS WhatsApp" (pulsa Enviar).
+    * "Aparecer encima de otras apps" (SYSTEM_ALERT_WINDOW): permite abrir
+      WhatsApp desde segundo plano en Android moderno.
+  Si falta alguno, el SOS ofrece WhatsApp manual como respaldo (no se pierde).
+- startActivityFromBackground usa ActivityOptions
+  MODE_BACKGROUND_ACTIVITY_START_ALLOWED en Android 14+.
+
+CAMBIO ANTERIOR: AJUSTES DE CALIBRACION Y UMBRAL (14/09/2026)
+-----------------------------------------------------------------
+- Analisis de 5 ZIP (OPPO CPH2695 y Xiaomi 2201117SY): maxima aceleracion
+  dinamica en coche ~3.2 g (autovia, baches). Recomendacion del script 4.0 g.
+- Sensibilidad por defecto cambiada de 3.0 g a 3.5 g (por encima del maximo
+  medido, con margen) manteniendo MODO MOTO (confirmacion por inclinacion),
+  que evita falsos SOS por baches.
+- Tarjeta CALIBRACION DE SENSORES simplificada: se quitaron los botones
+  redundantes por archivo (WHATSAPP/COMPARTIR); ahora hay EXPORTAR y
+  WHATSAPP del conjunto y BORRAR por archivo.
+- Pendiente: registrar MOTO autovia/camino (aun no hay datos) para fijar el
+  umbral definitivo.
+
+CAMBIO ANTERIOR: CALIBRACION DE SENSORES (07/09/2026)
+---------------------------------------------------------
+- Nueva tarjeta "CALIBRACION DE SENSORES" en Configuracion:
+  selector de actividad (Andando / Corriendo / Moto autovia / Moto camino /
+  Coche autovia / Coche camino) + INICIAR/DETENER REGISTRO + lista de
+  archivos con COMPARTIR/BORRAR.
+- Servicio SensorCalibrationService (foreground specialUse, independiente
+  del monitor): graba aceleracion lineal, acelerometro, gravedad, giroscopio
+  y GPS (1 Hz) en CSV con cabecera descriptiva.
+- Archivos: Android/data/com.intercom.segluky/files/calibracion/
+  segu_calib_<MODELO>_<actividad>_<fecha>.csv; nombre y cabecera incluyen
+  fabricante/modelo (para distinguir moviles de amigos).
+- EXPORTAR: crea un ZIP (todos los CSV + ajustes.txt) en la carpeta
+  publica Descargas/Segu-Luky para copiar al PC. WHATSAPP: abre WhatsApp
+  con el ZIP adjunto para enviarlo. Por archivo: WHATSAPP y COMPARTIR.
+  (Se retiro IMPORTAR: los archivos se reunen en el PC.)
+- Analizador: Instrucciones\analizar_calibracion.py (estadisticas p95/p99/max
+  por actividad y sensibilidad sugerida).
+- Guia: Instrucciones\CALIBRACION.txt.
+
+CAMBIO ANTERIOR: LLAMADAS EN ORDEN 1o/2o/3o + TEXTO CONTACTO (07/09/2026)
+-----------------------------------------------------------------------------
+- Las llamadas SOS se hacen en el ORDEN de la lista de CONTACTOS SOS:
+  1o; si no responde en 1 minuto, 2o; si no, 3o, etc. Se detecta respuesta
+  con el estado de la llamada (READ_PHONE_STATE) y cada salto se programa
+  con alarma para sobrevivir a la muerte del proceso.
+- El WhatsApp se envia a TODOS los contactos con WhatsApp activado (cola de
+  autoenvio cuando ENVIO AUTO WHATSAPP esta activo).
+- Leyendas: "AÑADIR CONTACTO" (antes ANADIR DESTINATARIO), texto "Añade..."
+  con ñ, y secciones renombradas a CONTACTOS SOS / NUEVO CONTACTO /
+  EDITAR CONTACTO. El orden de la lista ya NO se ordena alfabeticamente:
+  el primer contacto anadido es el 1o de llamada.
+
+CAMBIO ANTERIOR: CAIDA DE MOTO + VOZ PANTALLA APAGADA (07/09/2026)
+-----------------------------------------------------------------------
+CAIDA / ORIENTACION (MODO MOTO, activo por defecto):
+- Un golpe fuerte aislado ya NO dispara el SOS al instante: entra en
+  CANDIDATO A CAIDA (15 s) y solo salta la cuenta atras si el movil queda
+  inclinado >= 55 grados durante 4 s seguidos (sensor de gravedad a baja
+  tasa, 5-20 Hz; sin giroscopio ni rotation vector).
+- Se aborta solo si vuelve a vertical (~25 grados), si el GPS marca
+  >30 km/h (sigues rodando) o si expira la ventana. Baches y curvas no
+  avisan; el golpe solo vibra y enciende la pantalla 15 s.
+- La sacudida deliberada sigue inmediata: 2 picos >= sensibilidad en
+  1,2 s -> cuenta atras. Boton S O S, dos dedos y voz: inmediatos.
+- Con el interruptor OFF se conserva el comportamiento antiguo: todo golpe
+  al nivel elegido inicia la cuenta atras al instante (golpe = agitar).
+
+VOZ AYUDA / SOCORRO (pantalla apagada):
+- La captura de microfono se movio al SafetyMonitorService (foreground),
+  por lo que funciona con la pantalla apagada mientras el monitor este
+  activo (INICIAR). Palabras aceptadas por palabra completa: ayuda o
+  socorro (tolerancia de reconocimiento: socoro). Se revisan las 3 mejores
+  hipotesis y no dispara fuera de fase ni con SOS en curso.
+- El medidor de NIVEL DE AUDIO de la Home ahora refleja el estado del
+  servicio (ya no graba la propia Activity, evitando doble microfono).
+
+CAMBIO ANTERIOR: HARDENING 2 / RECUPERACION DEL SOS (07/09/2026)
+---------------------------------------------------------------------
+Recuperacion del SOS ante muerte de proceso (probado en OPPO):
+- La cuenta atras persiste eventId + fin en reloj de pared y monotono.
+- Se programa una alarma RTC exacta (SosAlarmReceiver) que relanza el
+  servicio y completa el protocolo aunque el proceso muera.
+- PRUEBA ADB superada: con la cuenta atras en curso se hizo "am crash";
+  la alarma reinicio el servicio en proceso nuevo y completo el SOS una
+  sola vez (runtime_last_completed_event_id = mismo eventId).
+- BootReceiver: si se pedia monitorizacion, se relanza tras reinicio.
+- Ubicacion reciente persistida para incluir el mapa al recuperarse.
+
+Deteccion sin GPS y ahorro real de bateria:
+- El monitor ya NO exige ubicacion/GPS: sin permiso o con GPS apagado
+  registra sensores y detecta golpes; solo pierde mapa y velocidad.
+- GPS adaptativo real: 2 s hasta el primer fix, luego 10 s, y 2 s durante
+  cuenta atras; se re-registra la peticion al cambiar el intervalo.
+- Se retira el giroscopio y la orientacion (ya no aportaban nada con la
+  regla golpe=SOS directo). El acelerometro con gravedad se registra con
+  batching 250 ms cuando el FIFO lo permite.
+- El sensor se elige por rango suficiente para la sensibilidad elegida y
+  con respaldo si falla el registro.
+- Ticker: 1 s en monitorizacion, 100 ms solo en cuenta atras; las
+  notificaciones no se re-publican si el texto no cambia.
+
+WhatsApp y llamadas honestas:
+- El autoenvio encola TODOS los destinatarios (TTL 120 s) y la
+  accesibilidad los procesa de uno en uno verificando paquete y mensaje
+  completos; al terminar solicita una sola llamada primaria.
+- Llamada mediante TelecomManager.placeCall; si falla (falta rol/pantalla
+  bloqueada) se informa "no iniciada", nunca se finge exito.
+- Sin autoenvio, WhatsApp queda como notificacion "ABRIR WHATSAPP" (manual).
+- claimHead admite reintentar un PENDING/PROCESSING de la misma cabeza.
+
+Voz y audio:
+- Palabras por forma exacta (ayuda, socorro, socoro); revisa todas las
+  hipotesis; ignora callbacks tras dispose, sin permiso o fuera de fase.
+- Session timeout 8 s, cesion del microfono 250 ms antes de escuchar,
+  polling reducido y liberacion del AudioRecord en onDispose.
+- El medidor decorativo actualiza ~7 Hz y usa Dispatchers.IO.
+
+UI y configuracion:
+- Retirados los interruptores GPS/VELOCIDAD/CAIDA que ya no gateaban nada;
+  ahora son filas informativas.
+- "GPS APAGADO"/permisos dejan de bloquear el inicio; textos actualizados.
+
+Plataforma y distribucion:
+- BOM de Compose + lifecycle 2.8.4 alineados (corrige crash R8 de
+  LocalLifecycleOwner en release). Activity-compose 1.9.1.
+- Se anade FOREGROUND_SERVICE_SPECIAL_USE, RECEIVE_BOOT_COMPLETED y
+  SosAlarmReceiver/BootReceiver en el manifiesto.
+- build.gradle.kts sin contrasenas de keystore por defecto.
+
+CAMBIO ANTERIOR: HARDENING COMPLETO (07/09/2026)
+-----------------------------------------------------
+Bugs criticos corregidos:
+- completeProtocol ahora marca "completed" DESPUES de ejecutar todas las
+  acciones. Si el proceso muere, el evento se reintenta al restaurar.
+- SOS manual desde detenido: al cancelar/completar se restaura el estado
+  anterior (ya no deja monitoreo activo indefinidamente).
+- failAndStop no borra el estado durante una cuenta activa.
+- Los tests ahora validan el comportamiento real (golpe = SOS directo).
+
+WhatsApp auto-send hardening:
+- WhatsAppAutoSendService usa la cola persistente con TTL en lugar de
+  la API deprecated arm(). Verifica paquete exacto y mensaje completo.
+- openWhatsApp usa enqueue() con eventId, recipient, expectedPackage, TTL.
+- Cola con expiracion, disarmAll al desactivar, estados SENT/FAILED/EXPIRED.
+
+Ahorro de batería:
+- GPS adaptativo: 2s inicio -> 10s con fix -> 2s durante validacion.
+- Ticker fase-aware: 1s monitorizacion, 100ms solo en cuenta atras.
+- Wake screen reducido: 15s para movimiento (antes 5 min).
+- Gravity sensor registrado para calibracion precisa del acelerometro.
+
+Seguridad:
+- build.gradle.kts: contrasenas de keystore removidas del fallback.
+- .gitignore creado excluyendo *.jks y keystore.properties.
+
+Contactos:
+- canonicalPhoneNumber en ContactsRepository para normalizacion.
+
+Permisos:
+- hasCallPermission, hasNotificationPermission, locksCriticalSettings,
+  acceptsVoiceEmergency, permissionDenialMessage anadidos.
+
+Prueba realizada: testDebugUnitTest + assembleDebug/Release correctos. APK
+debug instalada en OPPO CPH2695 y release V-1.11s copiada a APK's.
+
+CAMBIO ANTERIOR: GOLPE FUERTE = SOS DIRECTO (06/09/2026)
+-----------------------------------------------------------------------
+- Release firmada con R8 (minify + shrinkResources): Segu-Luky-V-1.0s.apk
+  (2,3 MB) en la carpeta APK's del proyecto.
+- Firma propia: segu-luky-release.jks + keystore.properties en la raiz del
+  proyecto (alias segu). NO coincide con la firma debug instalada en el OPPO:
+  para probar la release hay que desinstalar la version debug antes.
+- Mapping de ofuscacion: app/build/outputs/mapping/release/mapping.txt.
+- Instrucciones de uso aclaran: INICIAR no arranca con el GPS apagado (avisa
+  para activarlo) y el SOS manual si funciona sin GPS.
+- Al pulsar INICIAR con el GPS apagado, bajo el boton aparece la tarjeta roja
+  GPS APAGADO con el boton ABRIR AJUSTES GPS (abre la ubicacion del telefono).
+  Se elimino la leyenda duplicada "Activa la ubicacion GPS antes de iniciar".
+- NIVEL DE AUDIO con voz activa: el medidor vigila siempre con AudioRecord
+  (barra naranja en vivo). Solo al detectar un grito sostenido se lanza una
+  sesion del reconocedor (barra verde ESCUCHANDO) para buscar AYUDA/SOCORRO.
+- Voz por nivel: en silencio no hay sesiones del reconocedor, por lo que no
+  suenan los tonos de inicio del sistema. Tras una sesion espera 2,5 s antes
+  de volver a escuchar un grito.
+
+CAMBIO ANTERIOR: ENVIO AUTO WHATSAPP (06/09/2026)
+--------------------------------------------------------
+- Nueva tarjeta ENVIO AUTO WHATSAPP en Configuracion tras VOZ AYUDA / SOCORRO.
+  Interruptor persistente, desactivado por defecto, con boton ABRIR
+  ACCESIBILIDAD cuando esta activado.
+- Al completar un SOS con FUNCIONALIDAD SOS y ENVIO AUTO WHATSAPP activados,
+  WhatsApp se abre y el mensaje se envia automaticamente (no queda solo
+  escrito). El envio lo realiza el servicio de accesibilidad WhatsAppAutoSend.
+- El servicio solo actua mientras existe un envio pendiente (marcado por
+  SafetyMonitorService justo antes de abrir el chat), comprueba que el texto
+  del chat coincide con el mensaje de emergencia, pulsa Enviar y se desarma.
+  Solo observa com.whatsapp y com.whatsapp.w4b.
+- Requiere activar una vez: Ajustes del telefono > Accesibilidad > Envio SOS
+  WhatsApp (el toggle de la app no activa el servicio del sistema).
+- Sin este servicio activado, WhatsApp se abre con el mensaje listo y el
+  envio queda manual (comportamiento anterior).
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. APK instalada
+en OPPO CPH2695; tarjeta visible en Configuracion. Pendiente validacion
+fisica del envio automatico con cuenta atras completada.
+
+CAMBIO ANTERIOR: ACCIONES REALES SOS (06/09/2026)
+---------------------------------------------------------
+- Al completar la cuenta atras con FUNCIONALIDAD SOS activada, Segu-Luky
+  ejecuta las acciones reales configuradas por contacto:
+  - Llamada: abre el marcador del telefono (ACTION_CALL) con el numero del
+    contacto si tiene llamada habilitada y el permiso CALL_PHONE concedido.
+    Sin permiso, abre el marcador relleno (ACTION_DIAL) para confirmar.
+  - WhatsApp: abre WhatsApp (o WhatsApp Business si esta instalado) con el
+    mensaje personal del contacto y el marcador {MAPA} ya resuelto.
+  - Ubicacion: {MAPA} se sustituye por el enlace Google Maps de la ultima
+    posicion GPS precisa y reciente; sin GPS reciente se envia el texto con
+    la nota "ubicacion GPS no disponible".
+- Las acciones se lanzan incluso con la app en segundo plano mediante
+  PendingIntent, y cada evento solo se ejecuta una vez aunque Android recree
+  el servicio.
+- FUNCIONALIDAD SOS desactivada sigue bloqueando toda accion hacia contactos
+  (registro: "AVISOS SOS DESACTIVADOS: no se llamara ni enviara WhatsApp").
+- Nuevo permiso CALL_PHONE en el manifest, solicitado al iniciar el monitor
+  cuando FUNCIONALIDAD SOS esta activada. Tambien se declaran visibilidad de
+  paquetes com.whatsapp y com.whatsapp.w4b.
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. APK instalada
+en OPPO CPH2695. Pendiente validacion fisica del dialer y WhatsApp con una
+cuenta atras completada.
+
+CAMBIO ANTERIOR: CONTROL DE VOZ EN CONFIGURACION (06/09/2026)
+-------------------------------------------------------------------
+- Nueva tarjeta VOZ AYUDA / SOCORRO en Configuracion, justo despues de
+  CAIDA / ORIENTACION. Interruptor persistente y desactivado por defecto.
+- La pantalla principal conserva solo NIVEL DE AUDIO; la fila de voz se
+  elimina del panel de conduccion.
+- Con el control activado y el monitor en marcha, el reconocedor escucha
+  AYUDA/SOCORRO y el medidor de nivel queda EN ESPERA (no disputa el micro).
+  Con el control desactivado, solo funciona el medidor de NIVEL DE AUDIO.
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. APK instalada
+en OPPO CPH2695; tarjeta visible tras CAIDA / ORIENTACION y persistente.
+Control desactivado: NIVEL DE AUDIO real (-35 dB). Control activado: nivel en
+EN ESPERA. Telefono restaurado a voz desactivada y monitor detenido.
+
+CAMBIO ANTERIOR: VOZ AYUDA / SOCORRO (06/09/2026)
+---------------------------------------------------------
+- Nueva fila VOZ AYUDA / SOCORRO bajo NIVEL DE AUDIO. Con el monitor activo,
+  esta pantalla visible y el microfono autorizado, el reconocedor del telefono
+  escucha de forma continua (resultados parciales en espanol).
+- Al detectar la palabra ayuda o socorro (sin importar acentos o mayusculas)
+  inicia la cuenta atras SOS igual que el boton de 5 s. Cooldown de 20 s y
+  reconexion automatica tras errores silenciosos.
+- Mientras la voz esta ESCUCHANDO, NIVEL DE AUDIO queda EN ESPERA para no
+  disputar el microfono. Sin servicio de reconocimiento, la fila muestra
+  NO DISPONIBLE y el medidor de nivel vuelve a funcionar.
+- La voz se procesa en el reconocedor del sistema; la app no guarda audio.
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. APK instalada
+en OPPO CPH2695; fila ESCUCHANDO estable con monitor activo y EN ESPERA al
+detenerlo. Pendiente validacion hablando ayuda/socorro al microfono.
+
+CAMBIO ANTERIOR: AVISO SOS DESACTIVADO EN ESTADO (06/09/2026)
+-------------------------------------------------------------------
+- Con FUNCIONALIDAD SOS desactivada, la tarjeta muestra justo encima de
+  ESTADO APAGADO/OK el texto rojo parpadeante AVISOS SOS DESACTIVADOS.
+- El aviso se lee de la misma preferencia que Configuracion; cambia al volver
+  de la pantalla de ajustes sin reiniciar.
+- Al activar FUNCIONALIDAD SOS el aviso desaparece de la tarjeta.
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. APK instalada
+en OPPO CPH2695; aviso visible con SOS desactivado y oculto con SOS activado.
+Telefono restaurado a FUNCIONALIDAD SOS desactivada.
+
+CAMBIO ANTERIOR: NIVEL DE AUDIO AMBIENTE (06/09/2026)
+--------------------------------------------------------
+- Se anade NIVEL DE AUDIO justo bajo MOVIMIENTO DEL MOVIL, con barra naranja y
+  lectura en dB del microfono.
+- El microfono solo se abre cuando el monitor esta activo, la pantalla
+  principal es visible y el usuario concedio RECORD_AUDIO. No se graba,
+  almacena ni transmite sonido.
+- Al detener el monitor o salir de la pantalla, el indicador pasa a EN ESPERA
+  y libera el microfono.
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. APK instalada
+en OPPO CPH2695; lectura ambiente real verificada (-28 dB) y monitor detenido.
+
+CAMBIO ANTERIOR: TITULO Y BOTON DEL MONITOR (06/09/2026)
+---------------------------------------------------------------
+- El titulo de las tres pantallas queda en el centro geometrico de la barra,
+  independiente del ancho de VOLVER, el engranaje o V-1.0s.
+- INICIAR/DETENER usa ahora el boton nativo de Android. Se elimina su detector
+  tactil personalizado, que esperaba a soltar y podia cancelar un toque.
+- El SOS de 5 s se conserva solo en el boton circular SOS y en el gesto de dos
+  dedos; mantener INICIAR/DETENER ya no puede iniciar un SOS por accidente.
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. APK instalada
+en OPPO CPH2695. Un toque cambio INICIAR a DETENER, registro rot_vec y el
+siguiente toque devolvio INICIAR y detuvo el servicio.
+
+CAMBIO ANTERIOR: CAIDA / ORIENTACION Y RETIRADA DE SIMULAR (06/09/2026)
+----------------------------------------------------------------------------
+- Se elimina SIMULAR ACCIDENTE. Para probar sensores reales sin contactar a
+  nadie basta desactivar FUNCIONALIDAD SOS en Configuracion.
+- Nueva opcion CAIDA / ORIENTACION, desactivada por defecto. Al activarla y
+  reiniciar el monitor, calibra la posicion montada durante 3 s.
+- La opcion solo inicia la validacion existente, nunca un aviso directo: exige
+  un golpe al nivel de sensibilidad y una inclinacion nueva >= 60 grados que
+  permanezca 5 s, dentro de los 10 s posteriores al golpe.
+- El rumbo no cuenta como caida: se compara el plano del movil con su posicion
+  de referencia, por lo que una curva o giro de brujula no activa el protocolo.
+- Si el sensor falta, es impreciso o deja de aportar datos, la opcion se
+  desactiva en runtime y el golpe conserva el comportamiento normal.
+- La tarjeta de estado muestra ORIENTACION con calibracion, inclinacion actual
+  y disponibilidad. OPPO CPH2695 verificado: rot_vec, geo_rotvec y game_rotvec
+  estan disponibles en sensorservice.
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. APK instalada
+en OPPO CPH2695 mediante ADB. Calibracion inicial y suscripcion a rot_vec
+confirmadas; pendiente prueba segura de impacto e inclinacion con el telefono
+montado.
+
+CAMBIO ANTERIOR: AVISOS SOS Y PRUEBA DE SENSORES (06/09/2026)
+------------------------------------------------------------------
+- Configuracion comienza con FUNCIONALIDAD SOS. El interruptor maestro se
+  guarda en el telefono y esta desactivado por defecto; al activarlo habilita
+  las acciones SOS configuradas para los contactos.
+- Desactivarlo bloquea todas las acciones hacia contactos, pero no detiene
+  sensores, GPS, monitor, SOS ni pruebas de deteccion.
+- SIMULAR ACCIDENTE es una prueba aislada de sensores: tanto el toque corto
+  como su pulsacion de 5 s se marcan como simulacion y nunca usan contactos,
+  WhatsApp ni el interruptor maestro.
+- La marca de simulacion se persiste durante validacion y cuenta atras. Si
+  Android recrea el servicio, la prueba sigue sin avisar a ningun contacto.
+- El Registro reciente diferencia una simulacion de sensores completada de
+  un protocolo SOS normal.
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. APK instalada
+en OPPO CPH2695 mediante ADB.
+
+CAMBIO ANTERIOR: SIMULAR ACCIDENTE BAJO INICIAR (06/09/2026)
+---------------------------------------------------------------
+- El control pasa de SIMULAR a SIMULAR ACCIDENTE.
+- Se mueve justo debajo de INICIAR/DETENER, antes de SENSIBILIDAD A LOS
+  GOLPES. Conserva toque corto para simular impacto y pulsacion de 5 s para
+  confirmar un evento pendiente.
+- Las instrucciones de uso reflejan el nuevo nombre del control.
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. APK instalada
+en OPPO CPH2695 mediante ADB.
+
+CAMBIO ANTERIOR: LIMPIEZA DE PANTALLA PRINCIPAL (06/09/2026)
+------------------------------------------------------------------
+- La pantalla principal termina ahora en el boton SIMULAR; se eliminaron de
+  debajo el texto de ayuda, la tarjeta InterCOM, el registro y el panel
+  explicativo para dejar el panel de conduccion limpio.
+- La pantalla abierta desde V-1.0s conserva lo necesario: instrucciones de
+  SIMULAR, estado y acceso a InterCOM-Luky, y REGISTRO RECIENTE en vivo.
+- Los textos explicativos repetidos no se trasladaron; ya estan cubiertos por
+  las instrucciones de uso y la configuracion SOS.
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. APK instalada
+en OPPO CPH2695 mediante ADB.
+
+CAMBIO ANTERIOR: CONFIGURACION SOS E INSTRUCCIONES (06/09/2026)
+-----------------------------------------------------------------
+- La barra superior ahora muestra un engranaje a la izquierda de Segu-Luky.
+  Abre CONFIGURACION, donde se administra la lista de destinatarios SOS.
+- Cada destinatario guarda nombre, telefono, si se incluye en llamadas, si se
+  incluye en WhatsApp y su texto WhatsApp individual.
+- El marcador {MAPA} se conserva en cada plantilla y, durante la simulacion,
+  se resuelve como enlace Google Maps cuando existe GPS preciso y reciente.
+  Si el usuario borra el marcador, se anade de nuevo al guardar.
+- El texto V-1.0s a la derecha abre INSTRUCCIONES DE USO. Incluye puesta en
+  marcha, sensibilidad, SOS, estados GPS y la limitacion de simulacion.
+- El protocolo sigue sin hacer llamadas ni enviar WhatsApp automaticamente;
+  al completar una simulacion registra cuantos destinatarios de cada tipo se
+  habrian avisado y si habia enlace Maps disponible.
+- Se anadio EmergencyContactTest para plantilla {MAPA} y URL de Google Maps.
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. APK instalada
+y abierta en OPPO CPH2695 mediante ADB.
+
+CAMBIO ANTERIOR: VALORES G EN SENSOR (06/09/2026)
+-----------------------------------------------------
+- La fila SENSOR ahora muestra aceleracion dinamica actual y sensibilidad
+  seleccionada, con formato: actual / ajuste (por ejemplo, 0.03 g / 3.0 g).
+- La lectura usa el mismo valor sin gravedad que usa el detector; no es la
+  barra normalizada MOVIMIENTO DEL MOVIL.
+- Prueba realizada: testDebugUnitTest + assembleDebug correctos. APK instalada
+  en OPPO CPH2695 mediante ADB.
+
+CAMBIO MAS RECIENTE: ORDEN DEL PANEL DE CONTROL (06/09/2026)
+-------------------------------------------------------------
+- El primer bloque visible tras el encabezado ahora es INICIAR/DETENER.
+- Debajo aparece SENSIBILIDAD A LOS GOLPES, seguido de AJUSTE y el deslizador 0..7 g.
+- La escala numerica queda directamente asociada al deslizador.
+- MOVIMIENTO DEL MOVIL y su barra verde se muestran despues del ajuste, en
+  una linea propia, para no confundirse con la sensibilidad.
+- SOS, estado y SIMULAR conservan su comportamiento y se desplazan debajo.
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos.
+APK debug instalado en OPPO CPH2695 mediante ADB.
+
+CAMBIO MAS RECIENTE: AUDITORIA Y CORRECCIONES CRITICAS (04/09/2026)
+---------------------------------------------------------------
+Se ha realizado una auditoria completa del codigo identificando y corrigiendo
+los siguientes fallos criticos y de alto riesgo:
+
+1. DESARME SILENCIOSO TRAS COMPLETAR EL PROTOCOLO (CRITICO)
+   - Antes: al terminar la cuenta atras el detector quedaba en PROTOCOL_SIMULADO
+     y ignoraba cualquier nuevo golpe, sacudida o confirmacion.
+   - Ahora: el monitor se rearma automaticamente tras completar el protocolo
+     (resumeMonitoring), y la UI muestra "COMPLETADO" sin quedar bloqueado.
+   - Archivos: AccidentDetector.kt, SafetyMonitorService.kt, MainActivity.kt
+
+2. PERDIDA DE EMERGENCIA POR MUERTE DE PROCESO (CRITICO)
+   - Antes: el estado (validacion, cuenta atras) solo vivia en memoria.
+     START_STICKY recreaba el servicio desde cero sin recuperar la emergencia.
+   - Ahora: SafetyRuntimeRepository persiste fase, deadline, eventId y
+     monitoringEnabled. Al reiniciar, el servicio restaura validaciones y
+     cuentas atras en curso y las completa si el deadline ya paso.
+   - Archivos: SafetyRuntimeRepository.kt (nuevo), SafetyMonitorService.kt
+
+3. SENSIBILIDAD 0.5-1.0 g DISPARABA SOS CON TELEFONO QUIETO (ALTO)
+   - Antes: la magnitud total del acelerometro incluye ~1 g de gravedad.
+     Con umbrales bajos, un telefono en reposo disparaba SOS.
+   - Ahora: el detector usa aceleracion dinamica (sin gravedad) como fuente
+     canonica. TYPE_LINEAR_ACCELERATION es la fuente principal; si no existe,
+     se estima gravedad con filtro pasa-bajas y se resta.
+   - Archivos: AccidentDetector.kt, SafetyMonitorService.kt
+
+4. RANGO 5.5-7 g SE GUARDA COMO 5 g SIN AVISO (ALTO)
+   - Antes: la UI permitia 7 g pero saveSensitivity/setSensitivity limitaban a 5 g.
+   - Ahora: rango unico 0.5-7 g en AccidentDetector y SafetyMonitorService.
+     Verificado en testDebugUnitTest.
+   - Archivos: AccidentDetector.kt, SafetyMonitorService.kt, MainActivity.kt
+
+5. DOS MODELOS DE IMPACTO INCOMPATIBLES (ALTO)
+   - Antes: acelerometro exigia 7 g; aceleracion lineal validaba con 8 m/s2
+     (~0.82 g) y despertaba con 3 m/s2, ignorando la sensibilidad elegida.
+   - Ahora: ambos sensores alimentan la misma magnitud dinamica en g.
+     Impacto automatico = 7 g dinamicas. Despertar = sensibilidad configurada.
+     La sensibilidad escala tambien el pico de sacudida (1.2x) y el SOS directo.
+   - Archivos: AccidentDetector.kt, SafetyMonitorService.kt
+
+6. SACUDIDA DELIBERADA CONTABA MUESTRAS, NO PICOS REALES (ALTO)
+   - Antes: tres callbacks consecutivos del mismo golpe contaban como 3 picos.
+   - Ahora: deteccion por cruce de umbral con histeresis (ratio 0.55) y
+     separacion minima 180 ms entre picos. Una meseta sostenida cuenta 1.
+   - Archivos: AccidentDetector.kt
+
+7. VALIDACION NUNCA CADUCABA (ALTO)
+   - Antes: un impacto podia armar validacion indefinidamente y disparar
+     horas despues al aparcar.
+   - Ahora: validationMaxDurationMs = 10 min por defecto (2x la ventana de
+     inmovilidad). Al vencer, onValidationExpired rearma MONITORING.
+   - Archivos: AccidentDetector.kt
+
+8. PULSACIONES Y MULTI-TOUCH PODIAN DISPARAR AL DESPLAZAR/SCROLL (ALTO)
+   - Antes: timeout y cancelacion devolvian null indistintamente.
+   - Ahora: HoldableButton y RoundActionButton distinguen RELEASED,
+     CANCELLED (arrastrar/fuera/sistema) y LONG_PRESS. Solo LONG_PRESS
+     confirma. MultiTouchEmergencyDetector programa deadline monotono y
+     evalua en tiempo real aunque los dedos no se muevan.
+   - Archivos: MainActivity.kt, MultiTouchEmergencyDetector.kt
+
+9. GESTO GLOBAL DE ACCESIBILIDAD NO FUNCIONAL (ALTO)
+   - Antes: FLAG_SEND_MOTION_EVENTS sin touch-exploration no entrega eventos.
+     La UI podia mostrar "Activo" sin recibir nada.
+   - Ahora: servicio y declaracion eliminados del manifest. El gesto
+     multi-touch funciona solo dentro de la app (Surface root).
+   - Archivos: AndroidManifest.xml, MainActivity.kt (eliminado bloque UI)
+
+10. SOS PODIA FALLAR AL INICIAR SERVICIO EN ANDROID 14+ (ALTO)
+    - Antes: todos los comandos arrancaban foreground service tipo location.
+    - Ahora: separacion de modos:
+      * monitoring -> tipo location (requiere permiso preciso y GPS activo)
+      * solo cuenta atras / confirmacion -> shortService (API 34) o
+        servicio degradado sin GPS.
+      Centralizacion de comprobaciones y manejo de SecurityException.
+    - Archivos: SafetyMonitorService.kt, AndroidManifest.xml
+
+11. NOTIFICACION DE CUENTA ATRAS NO SE ACTUALIZABA Y SIN ACCION CANCELAR (ALTO)
+    - Antes: lastStateUpdateAt compartido impedia refresco; sin boton Cancel.
+    - Ahora: dos canales (monitor baja, SOS alta). Notificacion SOS incluye
+      accion CANCELAR con PendingIntent. Actualizacion cada segundo.
+    - Archivos: SafetyMonitorService.kt
+
+12. RELOJ DE PARED VULNERABLE (ALTO)
+    - Antes: System.currentTimeMillis() en validacion, cuenta atras, GPS.
+    - Ahora: SystemClock.elapsedRealtime() (monotonico) en detector, servicio,
+      ticker, notificacion y UI. Location.elapsedRealtimeNanos para GPS.
+    - Archivos: AccidentDetector.kt, SafetyMonitorService.kt, MainActivity.kt
+
+13. SENSOR / GPS / VELOCIDAD MOSTRADOS VERDES SIN SER VALIDOS (MEDIO)
+    - Ahora: SafetySnapshot incluye gpsFixAgeSeconds, sensorAvailable,
+      sensorDetail. UI muestra edad de fix y "PENDIENTE" si expira 60 s.
+      Telemetria con timestamps monotónicos y comprobacion de precision.
+    - Archivos: SafetyModels.kt, SafetyMonitorService.kt, MainActivity.kt
+
+14. PITIDOS FINALES DEL BOTON SOS NO SONABAN (MEDIO)
+    - Antes: elapsed - Long.MIN_VALUE desbordaba.
+    - Ahora: beepIndex incremental y lastBeepIndex centinela.
+    - Archivos: MainActivity.kt (RoundActionButton)
+
+15. CONTACTOS CORRUPTIBLES POR DELIMITADOR '|' (MEDIO)
+    - Antes: StringSet con "nombre|telefono" fallaba si el nombre tenia '|'.
+    - Ahora: JSON array con campos name/phone. Migracion automatica v1->v2.
+    - Archivos: ContactsRepository.kt, MainActivity.kt (validacion telefono)
+
+Pruebas unitarias expandidas (AccidentDetectorTest: 23 tests):
+- Reproduccion exacta de cada fallo + regresiones
+- Validacion de gravedad en reposo, prioridad 7 g, caducidad, picos separados,
+  puertas GPS/velocidad, restauracion, segundo SOS tras rearmar
+- MultiTouchEmergencyDetectorTest: deadlines y reset
+
+Resultado: testDebugUnitTest + assembleDebug + lintDebug CORRECTOS.
+APK debug generado: G:\-IA-\APK -interCOM-\APKs\Segu-Luky-V-1.0s-debug.apk
+
+CAMBIO ANTERIOR: GESTO TACTIL MENOS ACCIDENTAL
+---------------------------------------------------
+- Problema: la cuenta atras comenzaba al tocar la pantalla con varios dedos
+  sin querer. La causa: 3 o mas dedos confirmaban al instante en toda la
+  pantalla.
+- Cambio: el gesto de 3 dedos ya no es instantaneo; ahora debe mantenerse
+  1 segundo (2 dedos siguen con 5 segundos). Se actualizan los textos de
+  ayuda y el servicio de Accesibilidad hereda el nuevo umbral.
+- Pruebas anadidas: 3 dedos breves no disparan; 3 dedos durante 1 s si.
+
+APK generado e instalado: Segu-Luky-V-1.0s-debug.apk en el OPPO.
+
+CAMBIO ANTERIOR: CONDICIONES GPS Y VELOCIDAD PARA INICIAR SOS
+-----------------------------------------------------------------
+- Las filas GPS y VELOCIDAD de la tarjeta ahora son seleccionables con un
+  interruptor (solo editables con el monitor detenido).
+- GPS activo: exige senal GPS reciente (<= 60 s) para que el movimiento
+  fuerte inicie la cuenta atras.
+- VELOCIDAD activa: exige velocidad reciente >= umbral ajustable (5-200
+  km/h, pasos de 5, por defecto 10 km/h) para iniciar la cuenta atras.
+- AccidentDetector.setSosConditions(requireGps, minSpeedKmh). Con ambas
+  desactivadas (por defecto) el SOS por movimiento fuerte funciona igual.
+- Pruebas anadidas: con puerta de velocidad, sin velocidad no inicia y con
+  velocidad >= umbral si inicia.
+
+APK generado e instalado: Segu-Luky-V-1.0s-debug.apk en el OPPO.
+
+CAMBIO ANTERIOR: SOS DIRECTO CON UN SOLO MOVIMIENTO FUERTE
+---------------------------------------------------------------
+- Un unico movimiento/sacudida fuerte que supere la sensibilidad fijada
+  inicia directamente la cuenta atras de 30 s (SOS), sin esperar 3 picos
+  ni velocidad GPS.
+- Requiere monitor iniciado y fase MONITORING. Con la sensibilidad por
+  defecto (3.0 g) basta un golpe >= 3 g para arrancar la cuenta atras.
+- La deteccion de impacto automatico (>= 7 g con velocidad reciente) sigue
+  intacta: si supera 7 g con velocidad entra primero en validacion.
+- Se anadieron pruebas: movimiento unico sobre el umbral inicia SOS;
+  movimiento bajo el umbral no inicia nada.
+
+APK generado e instalado: Segu-Luky-V-1.0s-debug.apk en el OPPO.
+
+CAMBIO ANTERIOR: BOTON SOS EN DOS LINEAS CON PITIDOS FINALES
+----------------------------------------------------------------
+- Se elimina el texto "SERVICIOS" de la tarjeta de estado.
+- El boton SOS ahora muestra "S O S" en grande (40 sp) con "5 s" en la
+  segunda linea (20 sp); boton mas grande (210 dp).
+- Al mantener pulsado SOS, en sus ultimos 3 segundos suenan pitidos de
+  aviso antes de confirmar (1 pitido/segundo en los ultimos 3 s del
+  pulsado de 5 s).
+- La cuenta regresiva de 30 s NO se modifica: conserva sus pitidos
+  originales (20-10 cada 2 s, 10-3 cada segundo, 3-0 dos por segundo).
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. Verificado en
+el OPPO: boton con "S O S" y "5 s" y sin texto SERVICIOS.
+APK generado e instalado: Segu-Luky-V-1.0s-debug.apk en el OPPO.
+
+CAMBIO ANTERIOR: BLOQUE DE SENSIBILIDAD BAJO DETENER Y ESCALA A 7
+--------------------------------------------------------------------
+- Se elimina el texto "MOVIMIENTO" y el texto de "Evento cancelado".
+- El bloque completo de sensibilidad (titulo + valor, linea segmentada
+  3 colores, barra de actividad y numeros) pasa a estar justo debajo del
+  boton INICIAR/DETENER (fuera de la tarjeta de estado).
+- La graduacion pasa de 0..5 a 0..7 g. Zonas: verde 0-1.5, amarillo
+  1.5-3.5 y rojo de 3.5 a 7.
+- IMPORTANTE: una vez iniciado el monitor NO se puede cambiar la
+  sensibilidad; el deslizador se deshabilita y el servicio ignora cambios
+  en caliente. Solo se ajusta con el monitor detenido.
+- Rango interno del detector ampliado a 0.5-7 g; el impacto automatico
+  sigue fijo en 7 g.
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. Verificado
+en el OPPO: bloque bajo DETENER con numeros 0..7 y sin texto MOVIMIENTO.
+APK generado e instalado: Segu-Luky-V-1.0s-debug.apk en el OPPO.
+
+CAMBIO ANTERIOR: BARRA DE SENSIBILIDAD EN G (0-5) CONFIGURABLE
+----------------------------------------------------------------
+- Se anadio la barra "SENSIBILIDAD GOLPE (g)" configurable (0.5-5 g,
+  pasos 0.5). Configura el umbral de golpe/vibracion (despertar pantalla);
+  la sacudida SOS se deriva como ~1.2x. El impacto automatico queda fijo
+  en 7 g. Valor guardado en preferencias y aplicado en caliente.
+- AccidentDetector expone setGolpeSensitivity(g).
+
+CAMBIO ANTERIOR: REORDEN BOTONES Y RETROALIMENTACION AL PULSAR
+---------------------------------------------------------------
+- El boton SIMULAR deja de ser redondo: vuelve a boton rectangular naranja
+  justo debajo de INICIAR/DETENER.
+- El boton SOS 5 s queda solo, redondo, centrado y mas grande (190 dp,
+  texto 26 sp).
+- Todos los controles reflejan visualmente que se estan tocando: al
+  mantener pulsado se encogen y bajan su opacidad.
+- Orden en pantalla: SOS 5 s arriba, tarjeta de estado, luego
+  INICIAR/DETENER, SIMULAR (rectangular) y CANCELAR en cuenta atras.
+
+CAMBIO ANTERIOR: CALIBRACION DE SENSIBILIDAD
+-------------------------------------------------
+Motivo: al probar sacudiendo el movil se comprobo que los umbrales eran
+demasiado bajos para la moto; un golpe real sera mucho mas fuerte. Se suben
+a valores conservadores para evitar falsos positivos (pantalla que despierta
+sola, validacion falsa o cuenta atras SOS) durante la marcha.
+
+Nuevos umbrales en AccidentDetector.kt:
+  - Impacto automatico (g): 3 -> 7
+  - Impacto automatico (aceleracion lineal, m/s2): 2.5 -> 8
+  - Pico de sacudida SOS (g): 1.8 -> 3.5 (ventana 1200 ms sin cambios)
+  - Despertar por golpe lateral (g): 1.15 -> 2
+  - Despertar por golpe lateral (lineal, m/s2): 1.5 -> 3
+
+Prueba realizada: testDebugUnitTest + assembleDebug correctos. Se anadieron
+regresiones: sacudida moderada (2g) no dispara SOS ni validacion; una
+sacudida fuerte deliberada (4.6g) si dispara la cuenta atras SOS.
+APK generado e instalado: Segu-Luky-V-1.0s-debug.apk en el OPPO.
+Pendientes: verificar en moto la ausencia de falsos positivos y ajustar si
+un golpe real necesita otro margen.
+
+ESTADO AL CERRAR LA SESION (04/09/2026)
+--------------------------
+- La aplicacion se llama Segu-Luky V-1.0s.
+- El APK debug esta instalado y abre correctamente en el OPPO CPH2695.
+- El panel visual usa verde OK, amarillo PENDIENTE, rojo SOS/ERROR y gris APAGADO.
+- Los servicios GPS, VELOCIDAD, SENSOR e INTERCOM se muestran en filas completas.
+- Se elimino el texto redundante "Servicio detenido".
+- GPS aparece PENDIENTE hasta que el servicio este iniciado y reciba una posicion.
+- En el OPPO los permisos GPS estan concedidos y la ubicacion esta activada.
+- El ultimo diagnostico encontro el servicio detenido, no un fallo del GPS.
+- La compilacion, pruebas unitarias (24 -> 27 tests) y lint son correctos.
+- Gestos de emergencia solo dentro de la app (Accesibilidad global retirada).
+- Monitor se rearma tras protocolo completado; estado persistente sobrevive a reinicio.
+
+PARA CONTINUAR (04/09/2026)
+--------------
+1. Abrir Segu-Luky, conceder ubicacion precisa y notificaciones.
+2. Pulsar INICIAR monitorizacion. Verificar notificacion permanente y sensor OK.
+3. Probar SIMULAR IMPACTO -> VALIDANDO -> CANCELAR VALIDACION (boton en tarjeta).
+4. Probar SOS manteniendo boton SOS 5 s -> CUENTA ATRAS -> CANCELAR SOS (boton/notificacion).
+5. Probar gesto multi-touch en app: 2 dedos 5 s / 3 dedos 1 s confirma SOS.
+6. Con monitor activo, apagar pantalla. Golpear/sacudir: pantalla despierta 5 min.
+7. Probar SIMULAR durante cuenta atras: debe ignorarse (solo valido en MONITORING).
+8. Probar segundo SOS tras completar primero: monitor debe estar rearmado.
+9. Verificar Registro reciente muestra eventos con timestamps.
+
+IMPORTANTE: el gesto global de Accesibilidad YA NO EXISTE. Solo funciona
+dentro de la app. Los permisos de GPS preciso y notificaciones son obligatorios
+para iniciar el monitor.
+
+NOMBRE ACTUAL
+-------------
+El nombre visible y de los APK es Segu-Luky V-1.0s. Se conserva el paquete
+tecnico com.intercom.segluky y la carpeta del proyecto para mantener la
+compatibilidad de instalacion y deteccion junto a InterCOM V-3.8F.
+El titulo superior queda centrado y usa naranja tipo Harley (#F58220).
+
+CAMBIO MAS RECIENTE
+--------------------
+Se retiro el modo de exploracion tactil del servicio de Accesibilidad para
+no interferir con el gesto de tres dedos propio de ColorOS. Se mantiene solo
+la recepcion de eventos de movimiento.
+
+Se reorganizo la pantalla principal como un panel visual de seguridad.
+El estado actual aparece grande y con color propio: detenido, monitorizando,
+validando, cuenta atras, cancelado o protocolo simulado. La cuenta atras usa
+numeros grandes, los sensores aparecen como indicadores GPS/VELOCIDAD/INTERCOM
+y la validacion muestra una barra de progreso de 0 a 100 por ciento.
+Se adopto el codigo visual: verde = OK/activado, amarillo = pendiente,
+rojo = fallo o SOS activo y gris = apagado/cancelado. Siempre se conserva
+una palabra junto al color para no depender solo de la percepcion cromatica.
+El encabezado visible usa mensajes directos como ESTADO OK y ESTADO APAGADO.
+GPS, VELOCIDAD e INTERCOM aparecen agrupados bajo SERVICIOS.
+La barra verde MOVIMIENTO aparece encima de GPS y representa la actividad
+instantanea captada por acelerometro y aceleracion lineal.
+El bloque explicativo PANEL DE SEGURIDAD se movio al final para dejar arriba
+el estado y los servicios prioritarios.
+Los tres servicios se muestran en filas independientes de ancho completo para
+evitar que se recorten sus nombres o valores en pantallas pequenas.
+En estado normal se elimino el texto "Monitorizando sensores y GPS"; queda
+solo ESTADO OK y la informacion de SERVICIOS.
+Si el servicio aun no recibe una posicion, GPS muestra PENDIENTE en amarillo
+en lugar de un simbolo sin explicacion.
+
+======================================================================
+1. OBJETIVO
+======================================================================
+
+Segu-Luky es una aplicacion independiente de seguridad que funciona
+junto a InterCOM-Luky V-3.8F.
+
+InterCOM-Luky V-3.8F no se modifica, no se recompila y no se sobrescribe.
+InterSEG usa el paquete separado: com.intercom.segluky
+La futura integracion con InterCOM se reservara para V-3.9S.
+
+======================================================================
+2. FUNCIONES IMPLEMENTADAS
+======================================================================
+
+- Servicio foreground para monitorizar sensores y GPS en segundo plano.
+- Acelerometro, acelerometro wake-up, aceleracion lineal y giroscopio.
+- Ultima velocidad y ultima ubicacion GPS validas.
+- GPS perdido tratado como dato neutro.
+- Golpe o movimiento lateral externo detectado por sensores.
+- Sacudida fuerte detectada por sensores.
+- Despertar de pantalla durante 5 minutos tras golpe o movimiento fuerte.
+- La pantalla se despierta bloqueada; no se desbloquea el telefono.
+- Velocidad valida reciente de 10 km/h o mas antes de un impacto.
+- Validacion de inmovilidad durante 5 minutos antes del protocolo.
+- Boton SOS con pulsacion real de 5 segundos.
+- Tres picos de sacudida en poco tiempo como confirmacion SOS.
+- Cuenta atras de 30 segundos cancelable.
+- Contactos guardados solamente en el telefono.
+- Deteccion de si esta instalada InterCOM-Luky V-3.8F.
+- Registro de eventos recientes.
+- Panel visual con estado humano, colores de riesgo, cuenta atras grande y progreso de validacion.
+
+======================================================================
+3. SONIDOS DE LA CUENTA ATRAS
+======================================================================
+
+- Entre 20 y 10 segundos: un pitido cada 2 segundos.
+- Entre 10 y 3 segundos: un pitido cada segundo.
+- Entre 3 y 0 segundos: dos pitidos por segundo.
+
+El APK actual no realiza llamadas, SMS ni envios automaticos por WhatsApp.
+Al terminar la cuenta atras solo registra la accion que se ejecutaria.
+
+======================================================================
+4. TOQUES CON VARIOS DEDOS
+======================================================================
+
+Con Segu-Luky visible:
+
+- Dos dedos mantenidos durante 5 segundos: confirma SOS.
+- Tres dedos o mas: confirma SOS inmediatamente.
+- Si se levanta un dedo antes de los 5 segundos, se reinicia el gesto.
+
+Para usarlo con otra aplicacion visible hay un servicio opcional de
+Accesibilidad. Android exige activarlo manualmente en:
+
+    Segu-Luky > Abrir Ajustes > Accesibilidad
+    Segu-Luky: gesto SOS
+
+El servicio no lee el contenido de otras aplicaciones.
+
+IMPORTANTE: con la pantalla apagada Android no entrega toques de pantalla
+a las aplicaciones. El digitalizador puede despertar el telefono con
+gestos propios de OPPO, pero esos gestos los controla el sistema.
+
+======================================================================
+5. FUNCIONAMIENTO CON PANTALLA APAGADA
+======================================================================
+
+Para la pantalla apagada se usan sensores, no toques:
+
+- Un golpe lateral o movimiento externo fuerte despierta la pantalla 5 min.
+- Una sacudida fuerte puede confirmar la accion SOS.
+- El acelerometro wake-up permite recibir eventos con pantalla apagada.
+- Si existe velocidad GPS reciente, el golpe puede iniciar la validacion.
+- La inmovilidad sostenida durante 5 min inicia el protocolo simulado.
+
+El servicio solo funciona despues de pulsar Iniciar monitorizacion y
+conceder los permisos solicitados. En OPPO conviene excluir Segu-Luky de
+ahorro de bateria para evitar que ColorOS detenga el servicio.
+
+======================================================================
+6. PRUEBA EN EL OPPO
+======================================================================
+
+Modelo: CPH2695
+Android: 16
+Serial ADB: FYIZHUUCMNEY9PRK
+
+1. Abrir Segu-Luky.
+2. Conceder ubicacion y notificaciones.
+3. Pulsar Iniciar monitorizacion.
+4. Confirmar que aparece la notificacion permanente.
+5. Probar SIMULAR IMPACTO y cancelar la cuenta atras.
+6. Probar SOS manteniendo el control 5 segundos.
+7. Opcionalmente activar el servicio de Accesibilidad.
+8. Con el monitor activo, apagar la pantalla.
+9. Dar un golpe lateral o sacudir el telefono.
+10. Comprobar si la pantalla se despierta durante 5 minutos.
+11. Revisar Registro reciente.
+
+No hacer pruebas de golpes fuertes sobre superficies duras ni durante la
+conduccion. La deteccion de accidente se prueba primero en simulacion.
+
+======================================================================
+7. ARCHIVOS Y APK
+======================================================================
+
+Proyecto:
+    G:\-IA-\APK -interCOM-\InterSEG-Luky
+
+APK debug actualizado:
+    G:\-IA-\APK -interCOM-\APKs\Segu-Luky-V-1.0s-debug.apk
+
+APK release unsigned inicial:
+    G:\-IA-\APK -interCOM-\APKs\Segu-Luky-V-1.0s-release-unsigned.apk
+
+El APK release debe regenerarse cuando se requiera una version release
+que incluya cambios posteriores al primer build release.
+
+======================================================================
+8. VERIFICACIONES REALIZADAS
+======================================================================
+
+Comandos correctos (04/09/2026):
+    gradlew.bat testDebugUnitTest   (27 tests, 3 suites)
+    gradlew.bat assembleDebug
+    gradlew.bat lintDebug
+
+Cobertura de pruebas unitarias:
+- AccidentDetectorTest (23): impacto 7 g prioridad, gravedad reposo, caducidad
+  validacion, picos separados/histeresis, puertas GPS/velocidad solo golpe
+  fuerte, restauracion runtime, segundo SOS tras rearmar, simulacion invalida.
+- MultiTouchEmergencyDetectorTest (4): deadlines 2/3 dedos, reset al soltar.
+- CountdownBeepPatternTest (4): intervalos 20-10-3-0 s.
+
+Resultado mas reciente: compilacion debug, 27 pruebas unitarias y lint correctos.
+El APK debug se instalo y se abrio correctamente en el OPPO.
+
+======================================================================
+9. LIMITACIONES CONOCIDAS
+======================================================================
+
+- No se pueden detectar toques de pantalla con pantalla apagada.
+- El gesto multi-touch de emergencia SOLO funciona dentro de la app visible
+  (Surface root). No hay gesto global cross-app.
+- El despertar depende de que OPPO permita el acelerometro wake-up y no
+  detenga el servicio por ahorro de bateria. Excluir de optimizacion.
+- La pantalla puede encenderse, pero permanece bloqueada.
+- WhatsApp automatico requiere WhatsApp Business API y servidor externo.
+- Las llamadas y SMS reales aun no estan implementados (solo simulacion).
+- La sensibilidad de los sensores debe calibrarse con pruebas reales en moto.
+- Sensor maximo: si maximumRange < 7 g, impacto automatico imposible.
+  Verificado en runtime y loggeado como WARNING.
+- Validacion maxima 10 min; despues se descarta y rearmoniza monitor.
+
+======================================================================
+10. PROXIMAS ACTUALIZACIONES
+======================================================================
+
+PENDIENTES FISICOS (requieren moto/OPPO real):
+- Probar golpe lateral y sacudida con pantalla apagada en el OPPO.
+- Verificar que no hay falsos positivos por vibracion de motor/baches.
+- Confirmar que el servicio sobrevive al bloqueo y pantalla apagada (>1 h).
+- Validar que GPS/velocidad recientes funcionan en movimiento real.
+- Calibrar sensibilidad: 3 g por defecto; ajustar si golpe real necesita margen.
+- Comprobar maxRange del sensor en OPPO (log WARNING si < 7 g).
+
+PENDIENTES DE SOFTWARE:
+- Regenerar release signed cuando el prototipo quede validado en moto.
+- Preparar envio simulado a contactos (ya hay infraestructura).
+- Solo despues estudiar integracion V-3.9S en InterCOM-Luky.
+
+======================================================================
+2026-11-11 - 1.22s (versionCode 14)
+======================================================================
+
+Fecha: 2026-11-11
+Version: 1.22s (versionCode 14)
+Cambio: eliminado el gesto global de dos dedos por accesibilidad.
+Motivo: en este OPPO/ColorOS el filtro de entrada del servicio bloqueaba todo el
+  tacto: la pantalla dejaba de responder aunque el panel seguia enviando eventos.
+  Desactivar el servicio devolvia el tacto al instante.
+  - Se borran GlobalTouchAccessibilityService, accessibility_service_config.xml,
+    el permiso WRITE_SECURE_SETTINGS, las cadenas del servicio y los scripts
+    tools\activar-gesto-global.cmd y tools\desactivar-gesto-global.cmd.
+  - BootReceiver ya no restaura nada; solo arranca el monitor si estaba activo.
+  - La tarjeta GESTO GLOBAL 2 DEDOS de Configuracion desaparece.
+  - Se mantiene el gesto de dos dedos DENTRO de la app (multiTouchEmergency),
+    que no intercepta eventos del sistema.
+Prueba realizada: assembleRelease + install -r en el OPPO; solo queda activo el
+  servicio "Envio SOS WhatsApp".
+Resultado: OK; tacto normal y sin avisos nuevos de compilacion.
+APK generado: app-release.apk (1.22s).
+Pendientes: decidir si se elimina tambien el gesto de dos dedos dentro de la app.
+
+======================================================================
+2026-11-11 - 1.23s (versionCode 15)
+======================================================================
+
+Fecha: 2026-11-11
+Version: 1.23s (versionCode 15)
+Cambio: icono nuevo "Sensores" a la derecha del engranaje y pantalla propia
+  para el recuadro MONITOR.
+Motivo: la pantalla de inicio acumulaba tarjetas; las lecturas de sensores se
+  consultan mejor aparte y el inicio queda centrado en el estado y el SOS.
+  - AppScreen estrena la pantalla SENSORS; la barra superior de Inicio muestra
+    ahora dos iconos: engranaje (Configuracion) y barras (Sensores).
+  - El icono de Sensores se dibuja con barras de color, sin depender de glifos
+    de fuente, y anuncia "Abrir sensores" al lector de pantalla.
+  - La tarjeta MONITOR se traslada tal cual (SENSOR, ORIENTACION, GPS,
+    VELOCIDAD, INTERCOM) a la pantalla nueva; en Inicio ya no aparece.
+  - Se vuelve con VOLVER o con el boton atras del telefono.
+Prueba realizada: assembleRelease + install -r en el OPPO; uiautomator confirma
+  "Abrir configuracion" en [8,103][88,183] y "Abrir sensores" en
+  [96,95][192,191]; Inicio sin MONITOR; Sensores con las seis filas; VOLVER y
+  KEYCODE_BACK vuelven a Inicio; el engranaje sigue abriendo Configuracion.
+Resultado: OK; tests unitarios y lint vital sin errores.
+APK generado: app-release.apk (1.23s).
+Pendientes: decidir si se elimina tambien el gesto de dos dedos dentro de la app.
+
+======================================================================
+2026-11-11 - 1.24s (versionCode 16)
+======================================================================
+
+Fecha: 2026-11-11
+Version: 1.24s (versionCode 16)
+Cambio: luces de estado de los sensores bajo el boton del monitor.
+Motivo: ver de un vistazo que sensores estan funcionando sin abrir Sensores.
+  - Nueva linea de cinco indicadores dentro de la tarjeta de estado, justo
+    debajo de INICIAR/DETENER MONITOR: GOLPE, INCLIN., GPS, VELOC. e INTERCOM.
+  - Codigo de colores pedido: gris = apagado, naranja = no funcional,
+    verde = funcional (los mismos colores que ya usa la tarjeta MONITOR).
+  - Con el monitor detenido todo aparece en gris (salvo INTERCOM si esta
+    instalado, que es verde porque no depende del monitor).
+  - Cada luz anuncia su estado al lector de pantalla (por ejemplo
+    "GOLPE funcional" / "GPS no funcional").
+Prueba realizada: assembleRelease + install -r en el OPPO; monitor detenido:
+  GOLPE/INCLIN./GPS/VELOC. en gris e INTERCOM en verde; monitor iniciado:
+  GOLPE e INCLIN. en verde, GPS y VELOC. en naranja (sin fix bajo techo).
+  Linea dibujada en y=693..723, de x=81 a x=656.
+Resultado: OK; tests unitarios y lint vital sin errores; monitor dejado detenido.
+APK generado: app-release.apk (1.24s).
+Pendientes: decidir si se elimina tambien el gesto de dos dedos dentro de la app.
+
+Fecha: 2026-11-11
+Version: 1.25s (versionCode 17)
+Cambio: (1) El aviso AVISOS SOS DESACTIVADOS sale ahora al final del recuadro del
+  monitor y solo mientras el monitor esta iniciado; con el monitor detenido no se
+  muestra. (2) Se elimina el texto ESTADO APAGADO / ESTADO OK: el estado se lee
+  en el propio boton del monitor, con borde y letras naranjas cuando esta
+  desactivado y verdes cuando esta activado. (3) El aviso de SOS ya no parpadea
+  (animacion infinita eliminada); ahora lleva borde para destacar sin repintar la
+  pantalla sin parar.
+Motivo: Pedido del usuario: el aviso solo debe aparecer al iniciar el monitor y el
+  texto ESTADO APAGADO era redundante con el boton. El parpadeo ademas impedia a
+  uiautomator llegar a estado idle (fallos de volcado al verificar).
+Prueba realizada: assembleRelease + install -r en el OPPO. Monitor detenido: no
+  aparece AVISOS SOS DESACTIVADOS ni ningun texto ESTADO; boton INICIAR MONITOR.
+  Monitor iniciado: aparece AVISOS SOS DESACTIVADOS abajo (y=352..441), debajo de
+  las luces de sensores (y=294..324), sin texto ESTADO. V-1.25s en pantalla.
+Resultado: OK; tests unitarios y lint vital sin errores; monitor dejado detenido.
+APK generado: app-release.apk (1.25s).
+Pendientes: decidir si se elimina tambien el gesto de dos dedos dentro de la app.
+
+Fecha: 2026-11-11
+Version: 1.26s (versionCode 18)
+Cambio: (1) Se quita de la tarjeta de sensibilidad la primera linea SENSIBILIDAD Y
+  NIVELES y su valor (AJUSTE 3.5 g / BLOQUEADA) por ser redundante con el titulo
+  SENSIBILIDAD A LOS GOLPES y con AJUSTE: 3.5 g. (2) El punto que se desliza para
+  ajustar la sensibilidad ahora se pinta naranja cuando el monitor esta detenido
+  (se puede ajustar) y verde cuando el monitor esta en marcha (ajuste fijado),
+  usando los mismos colores que el boton del monitor.
+Motivo: Pedido del usuario: la primera linea era redundante y el punto del ajuste
+  debe indicar de un vistazo si el ajuste se puede tocar o ya esta fijado.
+Prueba realizada: assembleRelease + install -r en el OPPO. Monitor detenido: la
+  tarjeta muestra solo Desliza para ajustar..., SENSIBILIDAD A LOS GOLPES,
+  AJUSTE: 3.5 g y la barra 0..7, sin SENSIBILIDAD Y NIVELES; el punto es naranja
+  (x=319..358, y=1321..1360) y no hay ningun pixel verde en pantalla. Monitor
+  iniciado: el punto pasa a verde (x=319..358, y=1445..1484) y el boton DETENER
+  MONITOR tambien se ve verde.
+Resultado: OK; tests unitarios en verde; monitor dejado detenido.
+APK generado: app-release.apk (1.26s).
+Pendientes: decidir si se elimina tambien el gesto de dos dedos dentro de la app.
+
+Fecha: 2026-11-11
+Version: 1.27s (versionCode 19)
+Cambio: (1) La linea de NIVEL DE AUDIO pasa del recuadro de sensibilidad a la
+  tarjeta del monitor, justo debajo de las luces de los sensores. (2)
+  MOVIMIENTO DEL MOVIL pasa a la tarjeta del monitor, justo debajo de la linea de
+  audio. (3) Se elimina la leyenda Cambia el ajuste con el monitor detenido: con
+  el monitor en marcha la tarjeta de sensibilidad ya no muestra ninguna leyenda.
+Motivo: Pedido del usuario: las dos lineas de nivel deben estar junto a los
+  sensores que las alimentan y la leyenda sobraba.
+Prueba realizada: assembleRelease + install -r en el OPPO. Orden comprobado en
+  pantalla: boton del monitor, luces de sensores, NIVEL DE AUDIO con su barra,
+  MOVIMIENTO DEL MOVIL con su barra y aviso SOS al final de la tarjeta. Con el
+  monitor iniciado el audio marca valor real (por ejemplo -46 dB) y la tarjeta de
+  sensibilidad muestra solo SENSIBILIDAD A LOS GOLPES y AJUSTE: 3.5 g. V-1.27s.
+Resultado: OK; tests unitarios en verde; monitor dejado detenido.
+APK generado: app-release.apk (1.27s).
+Pendientes: decidir si se elimina tambien el gesto de dos dedos dentro de la app.
+
+
+1.28s (versionCode 20)
+Fecha: 2026-02-20
+Cambios funcionales:
+- Se elimina la tarjeta independiente de sensibilidad y el texto "Desliza para ajustar el golpe que dispara el SOS.".
+- SENSIBILIDAD A LOS GOLPES, AJUSTE y la barra de ajuste pasan a estar dentro de la tarjeta del monitor, justo debajo de MOVIMIENTO DEL MOVIL y antes del aviso de SOS.
+- La barra sigue deshabilitada mientras el monitor esta en marcha (punto verde) y ajustable con el monitor detenido (punto naranja).
+Verificacion:
+- Detenido: INICIAR MONITOR, luces, NIVEL DE AUDIO, MOVIMIENTO DEL MOVIL, SENSIBILIDAD A LOS GOLPES, AJUSTE: 3.5 g, 0..7, sin leyendas de ayuda.
+- En marcha: DETENER MONITOR, NIVEL DE AUDIO en vivo, MOVIMIENTO DEL MOVIL, sensibilidad con punto verde y AVISOS SOS DESACTIVADOS al final.
+- APK generado: app-release.apk (1.28s).
+Pendientes: decidir si se elimina tambien el gesto de dos dedos dentro de la app.
+
+1.29s (versionCode 21)
+Fecha: 2026-02-20
+Cambios funcionales:
+- La linea NIVEL DE AUDIO pasa a verde: barra, fondo de barra y valor numerico (antes naranja cuando habia ruido).
+- La sensibilidad se muestra en una sola linea: "SENSIBILIDAD A LOS GOLPES =" y a la derecha el valor ajustado en g.
+- Se elimina la linea "AJUSTE: ..." que repetia ese mismo valor.
+Verificacion:
+- Detenido: NIVEL DE AUDIO en gris ("EN ESPERA") con barra verde vacia, "SENSIBILIDAD A LOS GOLPES = 3.5 g" en una sola fila y punto del deslizador naranja.
+- En marcha: "NIVEL DE AUDIO -37 dB" en verde con barra verde, misma fila de sensibilidad y punto del deslizador verde.
+- Sin rastro de naranja en las barras de audio ni del texto "AJUSTE".
+- APK generado: app-release.apk (1.29s).
+Pendientes: decidir si se elimina tambien el gesto de dos dedos dentro de la app.
+
+1.30s (versionCode 22)
+Fecha: 2026-02-20
+Cambios visuales:
+- Se reduce a la mitad el espacio vertical del bloque de sensibilidad: separacion entre la linea "SENSIBILIDAD A LOS GOLPES = x.x g" y la barra, y entre la barra y los numeros 0..7.
+- La altura de la caja del deslizador pasa de 44 dp a 30 dp y el espaciado interno de 6 dp a 3 dp.
+Medidas en pantalla:
+- Antes: 36 px entre la linea y el punto, 37 px entre el punto y los numeros.
+- Ahora: 16 px y 17 px (practicamente la mitad), en los dos estados.
+- El punto del deslizador y la barra siguen intactos (naranja detenido, verde en marcha) y el aviso de SOS queda mas cerca del bloque.
+- APK generado: app-release.apk (1.30s).
+Pendientes: decidir si se elimina tambien el gesto de dos dedos dentro de la app.
+
+1.31s (versionCode 23)
+Fecha: 2026-02-20
+Cambios visuales:
+- El hueco entre la barra de ajuste y los numeros 0..7 baja de 17 px a 9-10 px (caja del deslizador de 30 dp a 28 dp y sin espaciado extra bajo la barra).
+- El aviso "AVISOS SOS DESACTIVADOS / REVISAR" deja de estar dentro de la tarjeta del monitor y pasa a ser la ultima linea de la pantalla, justo debajo de "MANTEN PULSADO 5 SEGUNDOS".
+- Solo aparece mientras el monitor esta en marcha y los avisos SOS estan desactivados.
+Verificacion en pantalla:
+- Detenido: sin aviso SOS; sensibilidad con 14 px hasta la barra y 9 px hasta los numeros.
+- En marcha: el orden termina en S O S, 5 s, MANTEN PULSADO 5 SEGUNDOS y por ultimo AVISOS SOS DESACTIVADOS con REVISAR.
+- APK generado: app-release.apk (1.31s).
+Pendientes: decidir si se elimina tambien el gesto de dos dedos dentro de la app.
+
+1.32s (versionCode 24)
+Fecha: 2026-02-20
+Cambios visuales:
+- Las barras de NIVEL DE AUDIO y de MOVIMIENTO DEL MOVIL pasan a usar el mismo grosor y redondeo que la barra del ajuste de golpes (8 dp, extremos redondeados).
+- Se sustituye el LinearProgressIndicator de Material por una barra propia (LevelBar) para que el grosor sea identico al del ajuste.
+Verificacion en pantalla:
+- Las tres barras miden 16 px de alto (audio, movimiento y ajuste de golpes).
+- En marcha: barra de audio con relleno verde hasta el nivel real y fondo verde claro; barra de movimiento en reposo se queda sin relleno.
+- La pantalla sigue entrando completa: S O S, 5 s, MANTEN PULSADO 5 SEGUNDOS y AVISOS SOS DESACTIVADOS como ultima linea.
+- APK generado: app-release.apk (1.32s).
+Pendientes: decidir si se elimina tambien el gesto de dos dedos dentro de la app.
+
+1.33s (versionCode 25)
+Fecha: 2026-02-20
+Cambios visuales:
+- Los puntos de estado de los sensores bajo el boton del monitor pasan de 12 dp a 18 dp (de 24 a 36 px en pantalla).
+- Los puntos de la pantalla Sensores pasan de 9 dp a 14 dp (28 px) para que se lean mejor.
+Verificacion en pantalla:
+- Los 5 puntos de Inicio miden 36x36 px y las etiquetas quedan justo debajo, sin solaparse.
+- INTERCOM sigue en verde (funcional) y el resto en gris con el monitor detenido.
+- Toda la pantalla sigue entrando: el boton del monitor, las luces, audio, movimiento, sensibilidad y el panel SOS con MANTEN PULSADO 5 SEGUNDOS.
+- APK generado: app-release.apk (1.33s).
+Pendientes: decidir si se elimina tambien el gesto de dos dedos dentro de la app.
+
+1.34s (versionCode 26)
+Fecha: 2026-11-11
+Correccion de GPS:
+- Se pedia ubicacion solo al proveedor GPS. Bajo techo ese proveedor puede no fijar nunca y la pantalla Sensores se quedaba en "BUSCANDO / Esperando la primera posicion al aire libre" indefinidamente, aunque el telefono tuviera posiciones guardadas.
+- Ahora se registran GPS y RED (NETWORK_PROVIDER): en interior llega una posicion aproximada de red en segundos y el estado pasa a OK sin salir a la calle.
+- Al iniciar el monitor se lee la ultima posicion conocida (GPS o red) y se usa como referencia, de modo que el estado muestra la antiguedad real en lugar de "sin posicion".
+- La antiguedad se muestra legible: "OK (14s)", "LENTO (3 min)", "LENTO (2 h 5 min)".
+- Nota de la fila GPS: "Ultima posicion hace X. Solo cuenta si es de los ultimos 5 min." y, sin ninguna, "Sin posicion todavia: al aire libre tarda unos segundos, bajo techo puede no llegar."
+- Instrucciones de la app actualizadas en "Estados GPS".
+Verificacion en el OPPO:
+- Antes: registro unico GPSCLIENT, 1 posicion en 53 min, fila GPS en BUSCANDO.
+- Despues: dos registros (HIGH_ACCURACY y BALANCED) y 2 posiciones en 22 s; fila GPS en OK (14s) con el punto GPS del inicio en verde.
+- El enlace de Google Maps sigue exigi?ndose con menos de 5 min de antiguedad, asi que una posicion de red solo se usa si es reciente.
+- APK generado: app-release.apk (1.34s).
+
+1.35s (versionCode 27)
+Fecha: 2026-11-11
+Aclaracion de la VELOCIDAD y arranque con velocidad conocida:
+- La fila VELOCIDAD ya no muestra "--" con el monitor activo: si no hay dato muestra "SIN DATO" y explica que solo la aporta el GPS con cielo visible.
+- Comprobado en el OPPO: la posicion por red que llega bajo techo no incluye velocidad (dumpsys location sin vel ni sAcc), asi que el punto sigue naranja aunque la posicion ya sea OK.
+- Prueba de que la velocidad si funciona: el ultimo fix GNSS del telefono trae vel=0,68 m/s con sAcc=4,3 (limite 5), o sea 2,4 km/h, suficiente para ponerse en verde en cuanto haya cielo visible.
+- Al arrancar, si la ultima posicion conocida trae velocidad valida, tambien se reutiliza (igual que la posicion), descartandola si supera los 60 s.
+- APK generado: app-release.apk (1.35s).
+
+1.36s (versionCode 28)
+Fecha: 2026-11-11
+Revision de "verde = seleccionado/activo":
+- El tema de la app usa el naranja (0xFFB24A00) como color primario, asi que los interruptores (Switch) de Material 3 se pintaban NARANJA al activarse: "ACCIONES SOS", "CAIDA / ORIENTACION", "PALABRAS CLAVE", "ENVIO AUTO MENSAJES", "SMS SOS AUTOMATICO" y los tres de cada contacto (LLAMADA, WHATSAPP, TELEGRAM).
+- Se crea un unico color de interruptor activo, activeSwitchColors(): pista verde 0xFF00C853 con el circulo blanco, igual que el resto de elementos activos de la app.
+- Se aplica a los seis interruptores de la pantalla Configuracion (incluido el de las acciones de cada contacto), asi que ya no queda ningun control naranja marcando una seleccion.
+- Comprobado en el OPPO con el APK nuevo: en los interruptores activos la pista mide (0,200,83) = 0xFF00C853 y el circulo (255,255,255); los desactivados quedan en gris (240,233,225), sin naranja.
+- Revisado el resto de selecciones y ya estaban en verde: boton INICIAR/DETENER MONITOR, bolita del ajuste a los golpes, barras de audio y movimiento, botones de actividad del registro de calibracion y puntos de estado de los sensores.
+- APK generado: app-release.apk (1.36s).
+1.37s (versionCode 29)
+Fecha: 2026-11-11
+Revision a fondo de bateria y caza de fallos:
+- El servicio del monitor pedia estado al detector de golpes en CADA muestra del sensor de movimiento (50 por segundo) durante toda la validacion, y cada peticion creaba un objeto nuevo y publicaba una actualizacion completa de la interfaz. Ahora solo se consulta si de verdad hay una validacion en marcha y, como mucho, cada 250 ms; si los datos no han cambiado no se publica nada.
+- El nivel de audio y el de movimiento se publicaban 5 veces por segundo aunque el telefono estuviera quieto. Ahora solo se publican cuando el valor redondeado cambia, asi que un telefono apoyado no genera nada.
+- El reconocedor de palabras clave publicaba el mismo estado 6-7 veces por segundo (texto y nivel identicos). Se descarta lo repetido y los limites bajan a 250 ms (estado) y 200 ms (nivel de audio).
+- Nuevo acceso directo AccidentDetector.currentPhase para leer la fase sin crear objetos, con prueba unitaria que comprueba que coincide con la instantanea completa.
+- Lo que se reviso y esta bien: los bloqueos de pantalla (wake locks) solo se toman durante la cuenta atras y se sueltan al terminar; las alarmas usan setExactAndAllowWhileIdle; el guardado en disco ya filtraba los cambios sin importancia; los sensores se piden con lote de 250 ms.
+- Medido en el OPPO con el monitor ACTIVO y la app en segundo plano (pantalla apagada o en el escritorio): 3,8 % de un nucleo en total (2,4 % el hilo principal y 1,2 % el de la voz). Con la app abierta el gasto es de la propia pantalla y del dibujado, no del servicio.
+- APK generado: app-release.apk (1.37s).
+1.38s (versionCode 30)
+Fecha: 2026-11-11
+Dos fallos de seguridad corregidos:
+- La escucha de palabras clave se quedaba MUERTA al parar y volver a iniciar el monitor. Al detenerlo se pausaba el microfono y al arrancar de nuevo no se reanudaba, asi que el aviso por voz ("ayuda", "socorro") y el nivel de audio dejaban de funcionar hasta reiniciar la app. Ahora al arrancar se limpia la pausa y el hilo de captura adopta el estado correcto desde la primera vuelta. Comprobado en el OPPO: primer arranque -42 dB, tras parar y volver a iniciar -27 dB (antes se quedaba en "EN ESPERA" para siempre).
+- Cambiar cualquier ajuste con el monitor en marcha reiniciaba la calibracion del bloqueo de orientacion: durante los 3 s siguientes una caida real no podia confirmarse y el SOS por golpe quedaba a medias. Ahora solo se vuelven a enlazar los sensores si la sensibilidad nueva exige un rango mayor; si no, se conserva la orientacion aprendida y solo se refresca el ajuste. Si se cambia el propio interruptor CAIDA / ORIENTACION si se recalibra, que es lo esperado.
+Verificacion en el OPPO (monitor activo):
+- Se apaga y enciende dos veces MODO MOTO: sin fallos, la pantalla Sensores sigue mostrando "Inclinacion 0 grados; caida si se mantiene >= 55 grados 4 s" y el nivel de audio sigue vivo (-39 dB).
+- La revision de bateria del 1.37s se mantiene: el servicio solo gasta cuando hay datos nuevos.
+- APK generado: app-release.apk (1.38s).
+Pendientes: resueltos. El aviso de palabras clave y el reinicio del bloqueo de orientacion se corrigieron en 1.38s; el gesto de dos dedos dentro de la app se elimina en 1.39s.
+
+
+
+
+
+
+1.39s (versionCode 31)
+Fecha: 2026-11-11
+Eliminado el gesto de dos dedos dentro de la app:
+- Se quita del inicio (MainActivity.kt) el modificador multiTouchEmergency que envolvia la lista de tarjetas, junto con toda la funcion que lo implementaba.
+- Se borran MultiTouchEmergencyDetector.kt y su prueba MultiTouchEmergencyDetectorTest.kt, que solo se usaban para ese gesto. Asi ya no queda ningun camino de emergencia por multitactil en la app; el gesto global por accesibilidad ya se habia eliminado antes.
+- Se corrigen los dos textos de ayuda que lo mencionaban: el de la prueba del boton SOS y el de la leyenda de estados de GPS, que ahora dice "El SOS manual (boton 5 s o voz) si funciona sin GPS".
+- Motivo: el filtro de entrada del gesto, igual que el del gesto global, dejaba la pantalla sin respuesta al tacto en algunos OPPO/ColorOS, y ademas consumia todos los eventos de puntero de dos dedos mientras estaba activo.
+- Los caminos manuales que quedan son explicitos: boton S O S mantenido 5 s y las palabras clave de voz. Los automaticos (sacudida y caida) no cambian.
+Documentacion actualizada:
+- APK\PROTOCOLO-SEGU-LUKY.txt: el apartado B) ya no lista "mantener dos dedos 5 segundos"; explica que el gesto multitactil no existe.
+- README.md: se quita la opcion del gesto global y se aclara que en esta version no hay gesto de dos dedos, ni dentro ni fuera de la app.
+Verificacion:
+- Compilacion y pruebas unitarias correctas (BUILD SUCCESSFUL), sin avisos de lint vital.
+- Comprobado en el APK generado que el codigo compilado ya no contiene multiTouchEmergency, MultiTouchEmergencyDetector ni el texto "dos dedos", y si el texto nuevo "boton 5 s o voz".
+- Instalado en el OPPO: arranca como V-1.39s, INICIAR MONITOR / DETENER MONITOR funcionan, el nivel de audio se mueve (-52 dB) y el servicio sigue vivo al detener el monitor.
+- APK generado: app-release.apk (1.39s).
+
+1.40s (versionCode 32)
+Fecha: 2026-11-11
+Mejora visual del boton SOS:
+- A izquierda y derecha del boton rojo S O S aparecen dos columnas verticales del alto del marco del boton (234 dp, 12 dp de ancho), separadas 10 dp del circulo y centradas con el.
+- En reposo se ven como pistas verde claro. Al mantener pulsado el SOS se rellenan de abajo arriba en verde (0xFF00C853) de forma lineal con los 5 segundos: la fraccion es el tiempo transcurrido dividido entre 5000 ms, al 1 % de resolucion.
+- Al soltar antes de tiempo las columnas vuelven a vaciarse (animacion de 90 ms) y no pasa nada; al llegar a los 5 segundos quedan llenas y salta la cuenta atras de siempre.
+- El progreso sale del mismo bucle que ya med?a la pulsacion larga y los pitidos de los ultimos 3 segundos, asi que no hay temporizadores nuevos ni gasto extra cuando no se pulsa. SosPanel solo se redibuja mientras hay un dedo encima, como mucho 20 veces por segundo.
+- Constantes nuevas: HOLD_COLUMN_WIDTH (12 dp), HOLD_COLUMN_GAP (10 dp), HOLD_COLUMN_HEIGHT (alto del marco), HoldTrackGreen y HOLD_PROGRESS_STEPS (100).
+Verificacion en el OPPO (capturas medidas pixel a pixel):
+- En reposo las dos pistas miden lo mismo y estan simetricas: x 82-105 y 614-637, y de alto 848 a 1313.
+- Manteniendo pulsado: 23,6 % de relleno hacia 1,2 s, 58,8 % hacia 2,9 s y 76,8 % hacia 3,8 s, siempre igual en las dos columnas y creciendo hacia arriba.
+- Con una pulsacion de 5,5 s salta la cuenta atras como antes (ESTADO SOS ACTIVO, 30 s) y se cancela sin problemas; al volver al inicio las columnas quedan vacias.
+- APK generado: app-release.apk (1.40s).
+
+1.41s (versionCode 33)
+Fecha: 2026-11-11
+Boton de informacion en la barra superior:
+- A la izquierda de la etiqueta V-1.41s aparece un boton con un "i" dibujado (circulo con borde, 20 dp), sin glifos de fuente. Abre el dialogo Segu-Luky con siete entradas: Buscar actualizacion, Como usar, Privacidad, Historial, Sugerencias, Compartir y Creditos.
+- Buscar actualizacion: consulta https://api.github.com/repos/LCJ355/Segu-Luky/releases/latest con Accept y User-Agent, espera maxima de 6 s y siempre disconnect(), lanzada desde Dispatchers.IO y nunca en el hilo de UI. Compara las partes numericas de la etiqueta publicada con la instalada. Como el repositorio todavia no tiene ninguna version publicada, responde "Todavia no hay ninguna version publicada en GitHub" y ofrece ABRIR GITHUB, COMPROBAR OTRA VEZ, VOLVER y CERRAR.
+- Como usar: cierra el dialogo y abre la pantalla de Instrucciones que ya existia.
+- Privacidad: resumen de lo que se guarda en el movil (contactos, textos de WhatsApp, token de Telegram, sensibilidad, interruptores) y de lo que sale del telefono (mensaje de SOS, avisos de Telegram y la consulta de version a GitHub). Sin analitica, sin publicidad y sin cuentas.
+- Historial: resumen de 1.41s a 1.31s con la version instalada arriba.
+- Sugerencias: enlace a las incidencias de GitHub y boton COPIAR DATOS DEL MOVIL, que copia version, modelo, Android, sensibilidad y estado del monitor; nunca contactos, token ni ubicacion.
+- Compartir: Intent ACTION_SEND con createChooser, igual que el resto de la app.
+- Creditos: tarjeta con degradado naranja (0xFFFFA22B a 0xFFDD4E00), IDEA ORIGINAL DE, LUCIANO CJ, la cita "No me copies sino es para mejorarme" y referencias a RUTAS-MOTERAS e INTERCOM-LUKY.
+- Codigo nuevo: UpdateChecker.kt (comprobacion y comparacion de versiones, lector de campos JSON con expresiones regulares, sin dependencias nuevas) y UpdateCheckerTest.kt con 5 pruebas. No se anade ninguna libreria al proyecto.
+- Los textos van sin acentos a proposito, porque en esta ROM los acentos salen como simbolos raros. El "i" del boton se dibuja con formas de Compose.
+Motivo: peticion del usuario para tener dentro de la app buscar actualizacion, ayuda, privacidad, historial, sugerencias, compartir y creditos, con el icono de informacion a la izquierda de la version.
+Verificacion:
+- Compilacion y pruebas unitarias correctas (BUILD SUCCESSFUL): 71 pruebas, 0 fallos, incluidas las 5 nuevas de UpdateChecker.
+- Instalado en el OPPO como V-1.41s (versionCode 33): el icono queda en [513,95][593,191] y la etiqueta V-1.41s en [593,95][720,191], sin mover el engranaje ni el icono de los sensores.
+- Recorridas las siete entradas: Buscar actualizacion avisa de que no hay versiones publicadas; ABRIR GITHUB abre el navegador y al volver la app sigue igual; Como usar abre Instrucciones y VOLVER regresa al inicio; Privacidad, Historial, Sugerencias y Creditos se leen enteros; Compartir abre el selector de Android y al volver se puede cerrar el dialogo sin fallos.
+- INICIAR MONITOR y DETENER MONITOR siguen funcionando despues de usar el dialogo, y el registro de fallos (logcat -b crash) queda vacio para la app.
+- Las filas del menu se compactaron (subtitulo de una linea y 7 dp de relleno vertical) para que las siete entren en pantalla sin desplazar.
+- APK generado: app-release.apk (1.41s).
+
+1.42s (versionCode 34)
+Fecha: 2026-11-11
+Ajustes en Informacion:
+- Creditos: se anade la foto de la moto (res/drawable-nodpi/credito_moto.png, la misma que usa RUTAS-MOTERAS), a ancho completo, con esquinas redondeadas, debajo de la tarjeta naranja.
+- Creditos: se borra el parrafo "Diseno, desarrollo y pruebas en carretera: Luciano CJ. Apps hermanas del mismo autor: RUTAS-MOTERAS ... INTERCOM-LUKY". Se mantienen el parrafo de agradecimiento y el de "Sin publicidad, sin cuentas y sin servidores propios".
+- La etiqueta de version V-1.42s de la barra superior ya no es un boton: al pulsarla no pasaba a Instrucciones, porque esas instrucciones ya estan en Informacion > Como usar. Se quita el parametro onInstructions de SeguTopBar.
+Motivo: peticion del usuario para completar los creditos con la foto de la moto, quitar el parrafo que no queria y dejar de duplicar el acceso a Instrucciones desde la version.
+Verificacion:
+- Compilacion y pruebas unitarias correctas (BUILD SUCCESSFUL), 71 pruebas y 0 fallos.
+- Instalado en el OPPO como V-1.42s (versionCode 34): en la barra solo queda pulsable el boton (i) en [508,95][604,191]; la etiqueta V-1.42s queda en [596,127][704,159] como texto y al pulsarla no cambia de pantalla.
+- Creditos muestra la foto en [88,739][632,1189] (544 x 450 px, sin deformar), el parrafo de agradecimiento y el de privacidad; el parrafo borrado ya no aparece y la cita "No me copies sino es para mejorarme" sigue visible.
+- Como usar sigue abriendo Instrucciones y VOLVER regresa al inicio.
+- APK generado: app-release.apk (1.42s).
+
+V-1.43s (versionCode 35)
+Fecha: 2026-11-11
+Ajustes en la barra superior:
+- Los tres iconos (Ajuste, Sensores e Informacion) pasan a estar agrupados a la izquierda y cada uno dentro de un circulo naranja de 2 dp trazado en el color primario; el glifo de la rueda dentada, las barras de los sensores y la "i" se agrandan para llenar mejor el circulo.
+- El texto "Segu-Luky" crece a 26 sp en negrita y se coloca en la misma linea que la etiqueta V-1.43s, alineados por la linea base (alignByBaseline), con el grupo situado a la derecha.
+Ajustes en Informacion:
+- Las siete filas del menu llevan icono propio, copiado de RUTAS-MOTERAS (ic_refresh, ic_help, ic_lock, ic_history, ic_mail, ic_share, ic_route): circulo de 34 dp con fondo suave y glifo de 19 dp tintado, alternando verde, azul y naranja igual que la app de referencia.
+Motivo: peticion del usuario para igualar el aspecto de la barra superior y del menu Informacion con la version 1.9.7 de RUTAS-MOTERAS.
+Verificacion:
+- Compilacion y pruebas unitarias correctas (BUILD SUCCESSFUL), 71 pruebas y 0 fallos.
+- Instalado en el OPPO como V-1.43s (versionCode 35): iconos en [16,103][96,183] (Ajuste), [104,95][200,191] (Sensores) y [208,103][288,183] (Informacion), los tres como circulos de 76 x 76 px centrados a la misma altura; "Segu-Luky" en [299,110][580,176] y "V-1.43s" en [592,137][700,169], en la misma linea.
+- Pulsados los tres iconos: abren Configuracion, Sensores e Informacion correctamente.
+- Informacion muestra las 7 filas con su icono tintado (verde, azul, naranja, azul, naranja, verde, azul) y los 7 subtitulos en una sola linea; CERRAR sigue visible en [463,1301][608,1346].
+- Sin registros nuevos en logcat -b crash.
+- APK generado: app-release.apk (1.43s).
+
+
+V-1.44s (versionCode 36)
+Fecha: 2026-11-11
+Botoneras con la etiqueta en una sola linea:
+- Las filas de dos botones que comparten anchura (Telegram, ARCHIVOS DE CALIBRACION e INTERCOM-LUKY) usan Modifier.fillMaxWidth() en la fila y Modifier.weight(1f) en cada boton, con un relleno lateral compacto (4 dp) en lugar de los 24 dp por defecto de Material3.
+- Nueva etiqueta TightButtonLabel: tipografia labelMedium en negrita, centrada y a una sola linea, para que el texto quepa en el boton sin cambiar el tamano del resto de la interfaz.
+- Se acortan dos etiquetas que no cabian: GUARDAR TOKEN pasa a GUARDAR y ABRIR INTERCOM pasa a ABRIR (el contexto ya lo indica).
+Motivo: el usuario veia "ENVIAR PRUEBA" partido en varias lineas dentro del circulo del boton y, tras el primer intento, recortado por la derecha.
+Verificacion:
+- Compilacion y pruebas unitarias correctas (BUILD SUCCESSFUL), 70 tareas, 0 fallos.
+- Instalado en el OPPO como V-1.44s (versionCode 36). Medido sobre captura: cada etiqueta ocupa una sola banda de texto y queda centrada con margen a ambos lados.
+- Telegram: GUARDAR en [133,1023][284,1058] dentro del boton [64,351] y ENVIAR PRUEBA en [388,1023][636,1058] dentro del boton [368,655]; texto de 135 a 283 y de 391 a 634.
+- ARCHIVOS DE CALIBRACION: EXPORTAR en [126,958][290,993] y WHATSAPP en [424,958][600,993], ambos de 35 px de alto (una linea) dentro de botones de 288 px.
+- INTERCOM-LUKY (Instrucciones): ACTUALIZAR en [109,1084][307,1119] y ABRIR en [466,1084][559,1119], texto de 110 a 305 dentro del boton [64,351].
+- Sin registros nuevos en logcat -b crash.
+- lintDebug sin errores: se silencia con justificacion el aviso MissingPermission de seedFromLastKnownLocation (la ubicacion se consulta solo con permiso concedido y dentro de runCatching).
+- APK compartible publicada en APK´s/Segu-Luky-1.44s.apk (5,22 MB) y copiada al equipo.
+- APK generado: app-release.apk (1.44s).
+
+V-1.45s (versionCode 37)
+Fecha: 2026-11-12
+"Buscar actualizacion" encuentra lo publicado en GitHub:
+- Causa: el repositorio no tenia ninguna release ni etiqueta, /releases/latest
+  respondia 404 y la app lo mostraba como "no hay nada publicado".
+- UpdateChecker ya no usa /releases/latest: lee el listado /releases y se queda
+  con la version mas alta comparando parte a parte. Comprobado que "latest" es la
+  release creada mas recientemente, no la de numero mas alto: al publicar 1.44s
+  despues de 1.45s, latest devolvia 1.44s.
+- Si el listado de releases esta vacio mira las etiquetas /tags, de modo que una
+  version solo etiquetada tambien cuenta como publicada.
+- Si el release lleva un APK adjunto, ABRIR DESCARGA abre ese APK
+  (browser_download_url). Si no lo lleva, abre la pagina del release y, cuando
+  solo hay etiqueta, la carpeta APK´s del repositorio.
+- jsonObjects() parte el array JSON de releases en objetos de primer nivel sin
+  anadir dependencias y respeta las llaves que aparecen dentro de los textos.
+Verificacion:
+- Pruebas unitarias ampliadas (apkUrl, release sin APK, jsonObjects, llaves
+  anidadas en textos y highestTag desordenado): 76 pruebas, 0 fallos.
+- lintDebug sin errores y assembleRelease correcto.
+- APK compartible en APK´s/Segu-Luky-1.45s.apk (5,23 MB) y copiada al equipo.
+- Publicadas las releases V-1.44s y V-1.45s con su APK adjunto; el APK de la
+  release descargado desde GitHub coincide con el del repositorio (SHA-256
+  E95600B5...5FE7C).
+- Instalado en el OPPO como V-1.45s (versionCode 37) y probado en pantalla:
+  Informacion > Buscar actualizacion muestra "Estas al dia: la V-1.45s es la
+  ultima version publicada." (antes decia que no habia nada publicado).
+- Deteccion de version nueva comprobada con una release temporal V-1.46s: la
+  pantalla paso a "Hay una version nueva publicada: V-1.46s" y mostro ABRIR
+  DESCARGA. Eliminada la release temporal, vuelve a "Estas al dia".
+- Sin registros nuevos en logcat -b crash.
+- APK generado: app-release.apk (1.45s).
+
+V-1.46s (versionCode 38)
+Fecha: 2026-11-12
+LUZ INTERCOM DE TRES ESTADOS Y AVISO DE VOZ REAL ENTRE MOTORISTAS:
+- La luz INTERCOM pasa a tres estados, en el menu Informacion > Como usar y en
+  la fila INTERCOM del panel:
+    gris    = InterCOM-Luky no instalado (no hay aviso de voz).
+    naranja = instalado, pero el intercom esta apagado.
+    verde   = instalado y con el intercom encendido: el aviso sale por el grupo
+              (datos) o por el INTERCOM WiFi.
+- "Activo" ya no depende de tener un grupo abierto: solo de que el servicio de
+  InterCOM este encendido y pueda difundir, que es lo que el motorista ve en la
+  pantalla de InterCOM.
+- Boton PROBAR AVISO: lanza el aviso "Posible accidente de motorista" y escribe
+  el resultado debajo de la tarjeta (enviado / sin otros motoristas / InterCOM
+  apagado / no instalado).
+- Puente entre apps por ContentProvider
+  (content://com.intercom.lukymoto.bridge/status): Segu-Luky consulta
+  active/group/peers/version y pide la difusion con call("notice", texto). No se
+  comparten datos sensibles ni se necesita la misma firma.
+- Al terminar la cuenta atras del SOS, SafetyMonitorService pide a InterCOM el
+  aviso de voz, ademas de la llamada y los mensajes de siempre.
+- Corregido en InterCOM V-4.1: el proveedor corria en el hilo principal y el
+  envio UDP lanzaba NetworkOnMainThreadException, asi que el aviso no salia por
+  INTERCOM WiFi. Ahora la difusion va en su propio hilo y el registro muestra
+  lanTx=true cuando el paquete sale.
+- El aviso que vuelve por el broadcast local no se repite: se descarta el mismo
+  texto dentro de 2 s.
+Verificacion:
+- Pruebas unitarias: 81 pruebas, 0 fallos (5 nuevas de los tres estados y del
+  texto del aviso). lintDebug y assembleRelease correctos.
+- En el OPPO, con InterCOM V-4.1 instalado:
+    servicio apagado -> "INSTALADA, NO ACTIVA (naranja): InterCOM apagado".
+    servicio encendido -> "ACTIVA (verde): InterCOM encendido".
+- PROBAR AVISO con el intercom encendido: registro de InterCOM
+  "notice tx webrtc=0 lan=0 lanTx=true len=30" (el paquete sale por la red
+  local) y mensaje "Aviso lanzado; no habia otros motoristas conectados" al no
+  haber un segundo movil en el grupo.
+- Sin registros nuevos en logcat -b crash.
+- APK generado: app-release.apk (1.46s).
+
+======================================================================
+V-1.47s
+======================================================================
+
+Fecha: 11/12/2026
+Version: 1.47s (versionCode 39)
+
+Cambio:
+- La tarjeta INTERCOM-LUKY deja de estar en Instrucciones y pasa a
+  Configuracion, justo antes de CONTACTOS SOS.
+- Se extrae a un composable propio (IntercomCard) para no duplicar codigo.
+- Textos nuevos: el aviso solo suena en verde.
+    NO INSTALADA (gris): el aviso no suena en ningun sitio
+    INSTALADA, NO ACTIVA (naranja): InterCOM apagado, el aviso no suena en
+      ningun sitio
+    ACTIVA (verde): InterCOM encendido (+ grupo y numero de motoristas)
+  El parrafo explicativo y los mensajes de PROBAR AVISO dicen lo mismo, y la
+  fila INTERCOM del resumen de sensores se ajusta igual.
+
+Motivo: pedido del usuario; la tarjeta se consulta al configurar el SOS y no
+durante la lectura de instrucciones. Aclarar que en naranja o gris el aviso no
+suena en ningun sitio.
+
+Prueba realizada: testDebugUnitTest + lintDebug (81 pruebas, 0 fallos) y
+assembleRelease. En el OPPO, dentro de Configuracion: la tarjeta aparece antes
+de CONTACTOS SOS, con ACTIVA (verde) y Version V-4.1 (403); tras force-stop de
+InterCOM y ACTUALIZAR pasa a INSTALADA, NO ACTIVA (naranja); PROBAR AVISO en
+naranja responde "InterCOM apagado: el aviso no suena en ningun sitio. Enciende
+INTERCOM WiFi/Datos en InterCOM-Luky."; al volver a encender InterCOM y pulsar
+ACTUALIZAR vuelve a verde y borra el mensaje anterior.
+Resultado: correcto, sin textos recortados (las lineas largas hacen wrap).
+APK generado: APK´s/Segu-Luky-1.47s.apk
+Pendientes:
+- Probar el aviso de voz con un segundo movil dentro del grupo o del INTERCOM
+  WiFi; hasta ahora la unica prueba es de un solo dispositivo.
+======================================================================
+
+======================================================================
+V-1.48s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.48s (versionCode 40)
+
+Cambio (correcciones del informe INFORME-BUGS-1.47s.md):
+- Escalada de llamadas: se elimina ANSWER_PHONE_CALLS (se declaraba y nunca se
+  concedia). La app ya no cuelga ni marca sobre una llamada activa: la llamada
+  conectada de 5 min cierra la ronda como atendida.
+- Un timbrado o un buzon ya no cortan la ronda: al terminar cualquier llamada se
+  pasa al siguiente contacto y el registro anota "posible respuesta".
+- Un aviso de fin de llamada que llega antes de que el marcado nuevo se
+  establezca se ignora (es el del intento anterior).
+- Microfono: el servicio declara el tipo microphone y lo pide solo con la voz
+  activa y permiso, para que Android 14+ no entregue silencio con la pantalla
+  apagada. Si el sistema lo rechaza, arranca sin el tipo y lo registra.
+- Instrucciones y protocolo actualizados (sin el gesto de dos dedos, con el
+  comportamiento nuevo de llamadas y microfono).
+
+Prueba realizada: testDebugUnitTest (86 pruebas, 0 fallos), lintDebug (0 errores)
+y assembleRelease. Manifiesto compilado con foregroundServiceType
+location|microphone|specialUse y FOREGROUND_SERVICE_MICROPHONE; firma
+CN=Segu-Luky con la misma huella que las versiones anteriores.
+Resultado: compila y verifica; pendiente la prueba en dispositivo (voz con
+pantalla apagada, llamadas reales y fin de ronda).
+APK generado: APK´s/Segu-Luky-1.48s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.48s-mapping.txt.gz
+Pendientes: §5 (IPC de InterCOM en el hilo principal), §6 (Telegram sin
+reintento), §7 (etiquetas en Buscar actualizacion), §8 (WhatsAppUnlockActivity).
+======================================================================
+V-1.49s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.49s (versionCode 41)
+
+Cambio:
+- Buscar actualizacion lee releases Y etiquetas y elige la version mas alta,
+  en lugar de mirar las etiquetas solo cuando no hay ninguna release.
+- Se publica ademas la Release V-1.49s en GitHub con el APK adjunto.
+
+Motivo: la 1.48s se publico solo como etiqueta y la app respondia "estas al
+dia" (con releases antiguas ya publicadas, la etiqueta no se miraba nunca).
+
+Prueba realizada: testDebugUnitTest (90 pruebas, 0 fallos), lintDebug
+(0 errores) y assembleRelease. Comprobado contra la API real: /releases
+devuelve V-1.49s primero, con el APK adjunto y descarga HTTP 200.
+Resultado: correcto.
+APK generado: APK´s/Segu-Luky-1.49s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.49s-mapping.txt.gz
+Pendientes: §5 (IPC de InterCOM en el hilo principal), §6 (Telegram sin
+reintento), §8 (WhatsAppUnlockActivity) y la prueba en dispositivo.
+
+======================================================================
+V-1.50s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.50s (versionCode 42)
+
+Cambio:
+- §5: el aviso de voz a InterCOM sale en un hilo propio (segluky-intercom-
+  notice). El protocolo ya no espera dos llamadas binder a otra app antes de
+  SMS, WhatsApp y llamadas, y el sondeo de la pantalla y PROBAR AVISO pasan a
+  Dispatchers.IO.
+- §6: el bot de Telegram tiene cola durable (TelegramBotOutbox) y reintentos
+  con espera creciente (20 s, 60 s, 120 s, 300 s; maximo 5 intentos) dentro de
+  la ventana de 10 min del despacho; los fallos definitivos (token, chat, bot
+  bloqueado) no se reintentan; al cerrar la ronda el registro resume lo
+  entregado y lo que quedo pendiente.
+
+Motivo: dos fallos del INFORME-BUGS-1.47s.md que podian dejar el SOS a medias
+o perder el unico canal que avisa con el movil en el bolsillo.
+
+Prueba realizada: testDebugUnitTest (99 pruebas, 0 fallos), lintDebug
+(0 errores) y assembleRelease.
+- Instalacion en el OPPO: actualizado de la 1.49s a la 1.50s sin problemas
+  (misma firma, se instala encima; informado por el usuario el 12/11/2026).
+- Pendiente en dispositivo: aviso de voz con InterCOM encendido y apagado, y
+  Telegram con los datos cortados a proposito para ver el reintento.
+Resultado: compila, verifica y actualiza en el OPPO; pendiente la prueba de los
+dos comportamientos corregidos.
+APK generado: APK´s/Segu-Luky-1.50s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.50s-mapping.txt.gz
+Pendientes: §8 (WhatsAppUnlockActivity) y las dos pruebas de comportamiento
+(aviso InterCOM y reintento de Telegram).
+
+======================================================================
+V-1.51s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.51s (versionCode 43)
+
+Cambio:
+- §8: al pedir el desbloqueo del telefono para el autoeenvio de WhatsApp, los
+  tres resultados abrian el chat, incluido "cancelado": el mensaje de
+  emergencia quedaba encima de la pantalla de bloqueo aunque el usuario
+  acabara de rechazarlo. Ahora WhatsAppUnlockPolicy decide por resultado
+  (DISMISSED/FAILED abren, CANCELLED no), el requestId viaja en el intent del
+  relay y al cancelar se cierra ese aviso de la cola con
+  WhatsAppAutoSend.markFailed (la ronda sigue con el resto de contactos) y se
+  deja una notificacion "mensaje SOS pendiente" que abre el chat con un toque.
+
+Motivo: ultimo punto abierto del INFORME-BUGS-1.47s.md; la app hacia algo que
+el usuario acababa de rechazar.
+
+Prueba realizada: testDebugUnitTest (103 pruebas, 0 fallos; 4 nuevas de la
+politica de cancelacion), lintDebug (0 errores) y assembleRelease.
+Instalacion en dispositivo: pendiente (el OPPO esta en la 1.50s).
+Resultado: compila y verifica; pendiente la prueba real con PIN activo.
+APK generado: APK´s/Segu-Luky-1.51s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.51s-mapping.txt.gz
+Pendientes: ninguna correccion del informe; solo la verificacion en dispositivo
+de §5, §6 y §8.
+
+======================================================================
+V-1.52s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.52s (versionCode 44)
+
+Cambio:
+- Nueva pantalla Acerca de > VERIFICAR INSTALACION: muestra la huella SHA-256
+  del certificado con el que esta firmado el APK instalado, para compararla con
+  la publicada sin necesidad de un PC.
+- docs/SEGURIDAD.md: inventario de permisos y su motivo, alcance del servicio
+  de accesibilidad, destinos de red, dependencias, datos guardados y porque
+  Play Protect marca el APK (con lo que significa y lo que no).
+- APK´s/SHA256SUMS.txt: hash de cada APK publicada y huella del certificado.
+- Instrucciones: apartado "Si Play Protect dice que puede ser dañina".
+
+Motivo: Play Protect avisa en cada instalacion por la combinacion de permisos
+(SMS, llamadas, microfono, accesibilidad); hacia falta una forma de comprobar
+que el archivo instalado es el oficial y una explicacion escrita.
+
+Prueba realizada: testDebugUnitTest (103 pruebas, 0 fallos), lintDebug
+(0 errores) y assembleRelease. Comprobado que el APK sigue firmado con la
+misma clave (E0:E5:A8:FD:...:E2:10:9E) y que los hashes de SHA256SUMS.txt
+coinciden con los archivos de APK´s/.
+Resultado: correcto; pendiente ver la pantalla nueva en el movil.
+APK generado: APK´s/Segu-Luky-1.52s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.52s-mapping.txt.gz
+Pendientes: las tres pruebas de comportamiento (§5, §6, §8) y verificar que la
+huella que muestra la app coincide con la de docs/SEGURIDAD.md.
+
+======================================================================
+V-1.53s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.53s (versionCode 45)
+
+Cambio:
+- Historial: la lista de Informacion > Historial seguia parada en 1.41s y no
+  mencionaba ninguna version de la 1.42s a la 1.52s. Se anaden las doce
+  entradas que faltaban y la 1.53s va arriba del todo.
+- TelegramBotOutbox: cada mutacion de la cola era un ciclo
+  leer-modificar-escribir sin proteccion sobre un JSON de SharedPreferences.
+  El servicio crea una instancia en el hilo del manejador y el trabajador de
+  red apunta ahi el resultado de cada envio; si un enqueue leia la lista justo
+  antes de que el trabajador apuntara una entrega, la escritura del enqueue
+  borraba ese apunte. Ese contacto se quedaba sin aviso y sin reintento, justo
+  en el canal que existe porque el movil va en el bolsillo. Ahora enqueue,
+  record, clearEvent y clear pasan por un candado compartido por instancias y
+  la escritura se persiste con commit() antes de soltarlo.
+- closeEvent(eventId): resumen final y borrado del evento bajo el mismo
+  candado. Antes se leia el resumen y luego se borraba, asi que un aviso
+  entregado entre las dos llamadas quedaba en el registro como "sin entregar".
+- La cola ya no depende de Context: TelegramOutboxStore esconde el almacen y
+  las pruebas usan una version en memoria. Se anade
+  testImplementation("org.json:json:20240303") porque las clases org.json de
+  android.jar son stubs ("not mocked") en las pruebas JVM.
+
+Motivo: los dos fallos que quedaban abiertos de la revision de la 1.52s; el del
+outbox podia perder un aviso de SOS sin dejar rastro en el registro.
+
+Prueba realizada: testDebugUnitTest (113 pruebas, 0 fallos; 10 nuevas de la
+cola en TelegramBotOutboxTest), lintDebug (0 errores) y assembleRelease.
+Comprobado que la prueba de los dos hilos escribiendo a la vez falla al quitar
+el candado y pasa con el puesto.
+Resultado: compila y verifica; pendiente ver el historial completo en el movil.
+APK generado: APK´s/Segu-Luky-1.53s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.53s-mapping.txt.gz
+Pendientes: las tres pruebas de comportamiento (§5, §6, §8) y verificar que el
+Historial del movil llega hasta la 1.53s.
+
+======================================================================
+V-1.54s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.54s (versionCode 46)
+
+Cambio:
+- Sensibilidad adaptativa por movil: el ajuste en g ya no es el umbral que
+  se aplica. La app aprende el ruido en reposo (x5, minimo 0,30 g), el nivel
+  normal de marcha (p99 x 1,30) y la frecuencia real que entrega el sensor
+  (compensacion sqrt(hz/100), acotada al 30 %) para calcular un umbral
+  efectivo propio de cada telefono. Motivo: el mismo 3,5 g dispara solo en un
+  movil con sensor ruidoso y no detecta nada en otro que suaviza los picos.
+- Dos perfiles: ventana corta (1-3 min) y perfil aprendido que se funde entre
+  viajes con alfa = min(0,35, ventana/(uso+ventana)). A partir de 5 min de uso
+  manda el aprendido, con tope de 1,6x el ajuste y +2 g. Los golpes nunca
+  entran en el promedio (subirian el umbral que los detecta).
+- Ventana ADAPT. AUTO por defecto o fija a 1/2/3 min: compara el p99 de las
+  dos ultimas mitades, acorta a 1 min si cambia >=30 % y alarga a 3 min tras
+  dos ventanas cambiando <=10 %.
+- Muestreo adaptativo 25/50/100 Hz (quieto/crucero/demanda o tras un golpe) y
+  se mide la frecuencia real, no la pedida. El rebindeo toca solo el sensor de
+  movimiento: la actitud de inclinacion aprendida se conserva.
+- AccidentDetector: histeresis de rearme (0,6x) y separacion minima de 250 ms
+  entre picos contados, para que el rebote de un solo golpe no se lea como una
+  segunda sacudida. Picos medidos (lastHitPeakG, ridePeakG).
+- Rescate de caida sin inclinacion: golpe a >=20 km/h con el movil quieto toda
+  la ventana de candidato -> se pasa a vigilar inmovilidad en vez de descartar
+  (accidente con el telefono en el bolsillo).
+- PRUEBA DE GOLPE de 15 s en la tarjeta del monitor: dice si habria disparado
+  o si no llegaria, con el ajuste recomendado. No graba, no dispara la cuenta
+  atras y no avisa a nadie; se bloquea con el monitor en marcha.
+- Ajuste guiado PICO / EFECTIVO / SUGERIDO bajo el deslizador, con USAR.
+- La grabacion CSV/ZIP pasa a Configuracion > DIAGNOSTICO (ya no hace falta
+  para ajustar) y se anade REINICIAR APRENDIZAJE.
+- Nuevos modulos AdaptiveSensitivity.kt y SensitivityAdvisor.kt,
+  docs/SENSIBILIDAD.md y 32 pruebas nuevas.
+
+Motivo: pedido del usuario ("optimizar sensibilidad") con dos aclaraciones
+suyas: el promedio es para que el ajuste funcione igual en moviles distintos y
+el movil debe quedar mas afinado cuanto mas se use.
+
+Prueba realizada: testDebugUnitTest (145 pruebas, 0 fallos; 18 de
+AdaptiveSensitivityTest, 7 de SensitivityAdvisorTest y 12 casos nuevos o
+reescritos en AccidentDetectorTest), lintDebug (0 errores) y assembleRelease.
+Resultado: compila y verifica; pendiente la comprobacion en el movil (25/50/100
+Hz, efectivo subiendo en camino roto y PRUEBA DE GOLPE).
+APK generado: APK´s/Segu-Luky-1.54s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.54s-mapping.txt.gz
+Pendientes: instalar en el OPPO y comprobar (1) que el log muestra el cambio
+de muestreo, (2) que el umbral efectivo sube en camino roto y vuelve en llano,
+(3) que PRUEBA DE GOLPE acierta, y (4) las tres pruebas de comportamiento que
+siguen abiertas (seccion 5, 6 y 8 del informe).
+
+======================================================================
+V-1.55s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.55s (versionCode 47)
+
+Cambio:
+- Configuracion pasa a ser un indice con cuatro submenus y el estado
+  resumido de cada uno: SENSORES, CONTACTOS SOS, CANALES DE SALIDA SOS y
+  PERMISOS SISTEMA.
+- Sensores: CAIDA/ORIENTACION, VOZ AYUDA/SOCORRO y DIAGNOSTICO (ficha del
+  movil, REINICIAR APRENDIZAJE y grabacion CSV/ZIP). Aviso de que la
+  sensibilidad, ADAPT. y PRUEBA DE GOLPE estan en la tarjeta del monitor.
+- Contactos SOS: lista y editor en orden de llamada, y como se envia la
+  ubicacion.
+- Canales de salida SOS: FUNCIONALIDAD SOS, ENVIO AUTO MENSAJES con sus dos
+  permisos, TELEGRAM SOS, SMS SOS AUTOMATICO e INTERCOM-LUKY.
+- Permisos sistema: alarmas exactas, accesibilidad y overlay, y estado de
+  notificaciones, ubicacion, microfono, llamadas y SMS con boton a los
+  ajustes de la app.
+- Cabecera VOLVER dentro de cada bloque y boton atras del sistema que sube
+  un nivel. La lista vuelve arriba al cambiar de bloque.
+
+Motivo: pedido del usuario ("vamos a modificar visualmente los menus: dentro
+de Configuracion creamos submenus Sensores, Contactos SOS, Canales de salida
+SOS y Permisos sistema").
+
+Prueba realizada: testDebugUnitTest (145 pruebas, 0 fallos), lintDebug (0
+errores) y assembleRelease. Sin pruebas nuevas: la UI solo reordena bloques
+que ya existian y reutiliza los estados que ya se calculaban.
+Resultado: compila y verifica; pendiente la revision visual en el movil.
+APK generado: APK´s/Segu-Luky-1.55s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.55s-mapping.txt.gz
+Pendientes: revisar en el OPPO los cuatro bloques y que el boton atras suba
+un nivel, y siguen abiertas las pruebas de comportamiento del informe.
+
+======================================================================
+V-1.56s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.56s (versionCode 48)
+
+Cambio:
+- El boton INICIAR/DETENER MONITOR se divide en dos botones de estado que
+  muestran solo el valor actual:
+    MONITOR ON/OFF  -> ON verde cuando vigila, OFF naranja cuando esta parado.
+    S O S ON/OFF    -> ON verde con avisos habilitados, OFF rojo sin avisos.
+  Un toque alterna; el de SOS pide el permiso de llamadas al activarlo si hay
+  contactos con llamada, igual que hacia el interruptor anterior.
+- FUNCIONALIDAD SOS sale de Configuracion. En Canales de salida SOS queda una
+  tarjeta informativa con el recordatorio y el aviso de llamadas sin permiso.
+- El aviso "avisos SOS desactivados" de la pantalla principal apunta al boton
+  S O S OFF en vez de a Configuracion.
+- Ayuda de la app, instrucciones y protocolo con la nueva nomenclatura.
+- El pico de viaje por debajo de 0,5 g ya no se guarda ni se muestra como
+  "ULTIMO 0.0 g".
+- Boton reutilizable StateToggleButton con descripcion de accesibilidad
+  ("MONITOR ON: activado") y los mismos 52 dp de alto.
+
+Motivo: pedido del usuario ("el boton INICIAR MONITOR lo convertimos en dos:
+MONITOR ON/OFF y S O S ON/OFF, sacando FUNCIONALIDAD SOS de Configuracion").
+
+Prueba realizada: testDebugUnitTest (145 pruebas, 0 fallos), lintDebug (0
+errores) y assembleRelease. Revision en el OPPO: los dos botones se ven como
+se pidio (MONITOR OFF naranja y S O S OFF rojo).
+Resultado: compila, verifica y revisado en el movil.
+APK generado: APK´s/Segu-Luky-1.56s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.56s-mapping.txt.gz
+Pendientes: comprobar en el OPPO que MONITOR ON pasa a verde y que S O S ON
+pide permiso de llamadas si hay contactos, y las pruebas de comportamiento que
+siguen abiertas del informe.
+
+======================================================================
+V-1.57s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.57s (versionCode 49)
+
+Cambio:
+- La tarjeta del monitor se queda con la etiqueta SENSIBILIDAD A LOS GOLPES
+  = x,x g y la linea ADAPT. (AUTO o 1/2/3, lo elegido en verde). Salen de
+  ahi el deslizador, la escala 0..7, la linea del pico y PROBAR GOLPE.
+- Todo eso pasa a Configuracion > Sensores en una tarjeta nueva
+  SENSIBILIDAD A LOS GOLPES: valor, deslizador, escala 0..7, PICO / EFECTIVO
+  / SUGERIDO, USAR y PROBAR GOLPE con su veredicto. Estado AJUSTABLE o
+  MONITOR EN MARCHA; con el monitor en marcha queda bloqueado, como antes.
+- El control se divide en AdaptationWindowSelector y SensitivityPeakRow; un
+  unico SensitivityControl decide que muestra con showSlider / showWindow /
+  showPeak.
+- onSensitivityChange y onHitTest se centralizan en la actividad para que las
+  dos pantallas guarden y prueben igual.
+- Ayuda de la app, instrucciones (3b y 3c) y protocolo actualizados.
+
+Motivo: pedido del usuario ("dejamos en la pantalla SENSIBILIDAD A LOS GOLPES
+y la linea ADAPT.; el deslizador, la escala, Sin datos del viaje y PROBAR
+GOLPE se mueven a Configuracion > Sensores").
+
+Prueba realizada: testDebugUnitTest (145 pruebas, 0 fallos), lintDebug (0
+errores) y assembleRelease. Revisado en el OPPO: la pantalla principal solo
+muestra etiqueta + ADAPT. y Sensores muestra el deslizador con escala, la
+linea del pico y PROBAR GOLPE.
+Resultado: compila, verifica y revisado en el movil.
+APK generado: APK´s/Segu-Luky-1.57s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.57s-mapping.txt.gz
+Pendientes: probar la sensibilidad desde Configuracion > Sensores con el
+monitor detenido y las pruebas de comportamiento que siguen abiertas.
+
+======================================================================
+V-1.58s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.58s (versionCode 50)
+
+Cambio:
+- La seleccion de la ventana ADAPT. (AUTO / 1 / 2 / 3) se mueve a
+  Configuracion > Sensores, en la misma tarjeta del deslizador. Sigue
+  bloqueada con el monitor en marcha.
+- En la pantalla principal queda solo informacion: fila "T. PROMEDIO" con
+  AUTO 1 2 3 (la opcion activa en verde) y los minutos activos a la derecha.
+  No es pulsable, asi que no se puede cambiar la ventana sin querer.
+- Nuevo chip de solo lectura AdaptiveWindowInfoChip; el interactivo sigue
+  siendo AdaptationWindowChip.
+- onWindowChange se centraliza en la actividad, como la sensibilidad y la
+  prueba de golpe.
+- Instrucciones (3b, 3c y uso diario), protocolo, README, historial y Estado
+  actualizados.
+- Ajuste visual: el texto de minutos ya no se parte en dos lineas.
+
+Motivo: pedido del usuario ("la seleccion de ADAPT. AUTO 1 2 3 MIN la movemos
+a Configuracion SENSORES; en la pantalla principal solo informacion
+('T Promedio' Auto 1 2 3) en verde lo seleccionado").
+
+Prueba realizada: testDebugUnitTest (145 pruebas, 0 fallos), lintDebug (0
+errores) y assembleRelease. Revisado en el OPPO: Inicio con SENSIBILIDAD a los
+golpes y T. PROMEDIO (AUTO en verde), y Sensores con deslizador, escala,
+ADAPT. interactivo, pico y PROBAR GOLPE.
+Resultado: compila, verifica y revisado en el movil.
+APK generado: APK´s/Segu-Luky-1.58s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.58s-mapping.txt.gz
+Pendientes: cambiar la ventana desde Sensores en el movil y las pruebas de
+comportamiento que siguen abiertas.
+
+======================================================================
+V-1.59s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.59s (versionCode 51)
+
+Cambio:
+- En la pantalla principal se elimina el texto de minutos de la derecha de
+  T. PROMEDIO; la fila queda T. PROMEDIO con AUTO 1 2 3.
+- Con AUTO activo se marcan en verde AUTO y el numero de minutos que se esta
+  aplicando (por ejemplo AUTO y 2). Con ventana fija, solo ese numero.
+- Sigue siendo informacion: el selector real esta en Configuracion > Sensores.
+- Instrucciones, protocolo, README, historial y Estado actualizados.
+
+Motivo: pedido del usuario ("en T. PROMEDIO pones en verde lo seleccionado
+(elimina 2 min); al estar en AUTO pones en verde solo el numero y AUTO").
+
+Prueba realizada: testDebugUnitTest (145 pruebas, 0 fallos), lintDebug (0
+errores) y assembleRelease. Revisado en el OPPO: T. PROMEDIO muestra AUTO y 2
+en verde sin el texto de minutos.
+Resultado: compila, verifica y revisado en el movil.
+APK generado: APK´s/Segu-Luky-1.59s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.59s-mapping.txt.gz
+Pendientes: fijar 1 o 3 min desde Sensores y comprobar que solo se marca ese
+numero, y las pruebas de comportamiento que siguen abiertas.
+
+======================================================================
+V-1.60s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.60s (versionCode 52)
+
+Cambio:
+- Cuando la ventana AUTO cambia (por ejemplo de 3 a 2 min por un camino mas
+  estable), el numero activo de T. PROMEDIO destella tres veces (320 ms
+  encendido / 220 ms apagado) subiendo el verde del fondo.
+- Solo con AUTO y solo en cambios reales: la primera composicion no parpadea,
+  asi que abrir la app o volver de Configuracion no produce destellos.
+- El chip informativo admite un tercer estado (selected + emphasised); el
+  selector de Configuracion > Sensores no cambia.
+- Constantes BLINK_COUNT / BLINK_ON_MS / BLINK_OFF_MS junto al resto de
+  constantes de interfaz.
+- Instrucciones, README, changelog, historial y Estado actualizados.
+
+Motivo: el usuario acepto la propuesta de que el numero verde destelle cuando
+AUTO cambie de ventana.
+
+Prueba realizada: testDebugUnitTest (145 pruebas, 0 fallos), lintDebug (0
+errores) y assembleRelease. El destello es una animacion de interfaz: se
+comprueba en marcha, cuando AUTO ajusta la ventana por si solo.
+Resultado: compila y verifica; pendiente ver el destello en circulacion.
+APK generado: APK´s/Segu-Luky-1.60s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.60s-mapping.txt.gz
+Pendientes: ver el destello en un viaje con AUTO y las pruebas de
+comportamiento que siguen abiertas.
+
+======================================================================
+V-1.61s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.61s (versionCode 53)
+
+Cambio:
+- La linea T. PROMEDIO va mas pegada a la de sensibilidad: etiqueta y ventana
+  van dentro de un grupo con 2 dp, en vez de los 8 dp que separan el resto de
+  bloques de la tarjeta.
+- AUTO / 1 / 2 / 3 se muestran siempre en negrilla; el activo ademas en verde y
+  con el destello cuando AUTO cambia de ventana.
+- Instrucciones, README, changelog, historial y Estado actualizados.
+
+Motivo: pedido del usuario ("ajusta (reduce) el espacio con la linea superior y
+al estar AUTO 1 2 3, ademas de verde, las letras y numeros en negrilla").
+
+Prueba realizada: testDebugUnitTest (145 pruebas, 0 fallos), lintDebug (0
+errores) y assembleRelease. Revisado en el OPPO con captura.
+Resultado: compila, verifica y revisado en el movil.
+APK generado: APK´s/Segu-Luky-1.61s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.61s-mapping.txt.gz
+Pendientes: ver el destello en un viaje con AUTO y las pruebas de
+comportamiento que siguen abiertas.
+
+======================================================================
+V-1.62s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.62s (versionCode 54)
+
+Cambio:
+- Repaso visual de todos los menus (Configuracion y sus cuatro submenus,
+  Instrucciones e Info). La tarjeta "INTERRUPTOR S O S" partia el titulo en dos
+  lineas ("INTERRUPTOR S" / "O S") porque la etiqueta DESACTIVADO le robaba el
+  ancho; ahora el titulo ocupa toda la linea y la etiqueta va debajo.
+- "S O S" se escribe con espacios duros: el texto ya no puede partirse entre las
+  letras en ninguna pantalla.
+- Nueva cabecera compartida (CardHeader): la usan las tarjetas, las filas del
+  indice de Configuracion y la ficha de cada contacto, asi que ningun titulo se
+  parte a mitad de frase.
+- Filas de permisos en dos lineas legibles: "Accesibilidad" ya no se corta por la
+  mitad ("Accesibilid / ad") y el boton ABRIR no empuja al texto.
+- Tarjeta INTERCOM-LUKY: el estado se lee en cuerpo pequeno, el punto de color va
+  junto al titulo y los botones se reparten en dos filas; ACTUALIZAR deja de salir
+  recortado ("ACTUALIZ...") y PROBAR AVISO pasa a linea completa.
+- Sensores: el valor interior se llama UMBRAL DE GOLPE (antes repetia el titulo de
+  la tarjeta) y la ventana AUTO se anota en una linea propia ("AUTO aplica 2 min
+  ahora") en vez de partirse dentro de la fila de chips.
+- REINICIAR APRENDIZAJE queda alineado con el texto de la tarjeta y los chips de
+  actividad tienen todos la misma altura.
+- Textos corregidos: la ayuda de COMO SE ENVIA LA UBICACION habia perdido el final
+  de la frase; se acortan las de SMS, diagnostico y contactos. Info ya no deja la
+  version sola en una linea.
+
+Motivo: pedido del usuario ("en Configuracion, Canales de salida SOS, INTERRUPTOR
+SOS (salto de linea); comprobar en todos los menus el texto y los saltos de
+linea").
+
+Prueba realizada: testDebugUnitTest (145 pruebas, 0 fallos), lintDebug (0 errores)
+y assembleRelease. Revisado en el OPPO con capturas de las seis pantallas.
+Resultado: compila, verifica y revisado en el movil.
+APK generado: APK´s/Segu-Luky-1.62s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.62s-mapping.txt.gz
+Pendientes: ver el destello en un viaje con AUTO y las pruebas de comportamiento
+que siguen abiertas (§5, §6, §8).
+
+======================================================================
+V-1.63s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.63s (versionCode 55)
+
+Cambio:
+- Texto de Configuracion > Canales de salida SOS > ENVIO AUTO MENSAJES
+  reescrito. Antes: "Al terminar el SOS, WhatsApp y los enlaces t.me se abren y
+  se pulsa Enviar sin confirmacion." Tenia dos sujetos (los chats se abren,
+  alguien pulsa Enviar) y se quedaba a medias.
+- Ahora: "Al terminar el SOS, la app abre el chat de WhatsApp o el enlace t.me en
+  Telegram y pulsa Enviar sin confirmacion." Un unico sujeto y los dos canales
+  nombrados, que es lo que hace WhatsAppAutoSendService: abre el chat, escribe el
+  mensaje si Telegram no lo prerrellena y pulsa el boton de enviar.
+- El texto del interruptor en OFF no cambia.
+
+Motivo: pedido del usuario ("en Configuracion, ENVIO AUTO MENSAJES error en texto
+(y los enlaces t.me se abren); corrige el texto").
+
+Prueba realizada: testDebugUnitTest (145 pruebas, 0 fallos), lintDebug (0 errores)
+y assembleRelease. Revisado en el OPPO con captura de la tarjeta.
+Resultado: compila, verifica y revisado en el movil.
+APK generado: APK´s/Segu-Luky-1.63s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.63s-mapping.txt.gz
+Pendientes: ver el destello en un viaje con AUTO y las pruebas de comportamiento
+que siguen abiertas (§5, §6, §8).
+
+======================================================================
+V-1.64s
+======================================================================
+
+Fecha: 12/11/2026
+Version: 1.64s (versionCode 56)
+
+Cambio:
+- Todos los parrafos visibles de la app pasan a lenguaje llano: se quitan t.me,
+  chat id, token, umbral, API, analitica y heuristico. Ahora se lee enlace de
+  Telegram, numero de chat, clave del bot, nivel de golpe, GitHub y estadisticas
+  de uso.
+- Canales: ENVIO AUTO MENSAJES, TELEGRAM SOS (Clave del bot / GUARDAR CLAVE /
+  BORRAR CLAVE), el resumen del bot y los estados del canal, reescritos.
+- Sensores: NIVEL DE GOLPE en la tarjeta y ayudas que explican PICO, EFECTIVO y
+  SUGERIDO; el diagnostico dice traqueteo y medidas/s en vez de p99 y Hz.
+- Caida/orientacion y cuenta atras sin la palabra candidato.
+- Privacidad, aviso de Play Protect e Instrucciones (tarjetas 1 a 8) reescritos.
+- Docs: PROTOCOLO e INSTRUCCIONES alineados con los nombres nuevos.
+
+Motivo: pedido del usuario ("ok usar texto menos tecnico en todos los parrafos").
+
+Prueba realizada: testDebugUnitTest (145 pruebas, 0 fallos), lintDebug (0 errores)
+y assembleRelease. Revisado en el OPPO con capturas de Canales, Sensores e
+Instrucciones.
+Resultado: compila, verifica y revisado en el movil.
+APK generado: APK´s/Segu-Luky-1.64s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.64s-mapping.txt.gz
+Pendientes: ver el destello en un viaje con AUTO y las pruebas de comportamiento
+que siguen abiertas (§5, §6, §8).
+======================================================================
+NOTA: SIN VERSIONES DE LA 1.65s A LA 1.69s
+======================================================================
+
+La numeracion salta de la 1.64s (versionCode 56) a la 1.70s (versionCode 57).
+Esas cinco versiones no llegaron a existir y no se inventan entradas para
+ellas. La 1.70s, que si existe y faltaba en esta bitacora, se registra a
+continuacion.
+
+======================================================================
+V-1.70s (versionCode 57)
+======================================================================
+
+Entrada reconstruida desde CHANGELOG.md: el bloque original no estaba en
+este archivo.
+
+Cambio:
+- Perfil por soporte del movil: sin definir, bolsillo, manillar, deposito,
+  mochila y personalizado; el perfil aprendido (ruido, traqueteo, muestreo y
+  uso acumulado) se guarda por soporte y se hereda al elegir el primero.
+- Calibracion por velocidad: 20 Hz de 0 a 12,5 km/h y escalones de 20 Hz
+  hasta 100 Hz a partir de 50 km/h, con mediana de 3 fixes, 10 s de
+  estabilidad y 15 s minimos entre cambios.
+- Jerk incremental como refuerzo (maximo +0,35 g), solo con velocidad de
+  menos de 10 s y a partir de 20 km/h; nunca dispara por si mismo.
+- El CSV de calibracion anade wall_ms, magnitude, mount, event, speed_kmh,
+  target_hz y jerk_g_s.
+
+Motivo: cerrar el hueco de la bitacora entre la 1.64s y la 1.71s.
+Prueba realizada: segun CHANGELOG.md, pruebas unitarias de JerkAssist y
+AccidentDetectorJerkTest en verde.
+Resultado: registrado; falta la comprobacion en el movil de esa version.
+APK generado: APK´s/Segu-Luky-1.70s.apk
+Pendientes: los que ya recogia el CHANGELOG de la 1.70s.
+
+======================================================================
+V-1.71s
+======================================================================
+
+Fecha: 14/11/2026
+Version: 1.71s (versionCode 58)
+
+Cambio:
+- Nueva tarjeta TIPO DE VEHICULO en Configuracion > Sensores con tres perfiles:
+  MOVIL, COCHE y MOTO. Se cambia con el monitor parado (como el soporte) y
+  cada perfil tiene sus controles y sus ajustes.
+- MOVIL mantiene todo lo anterior. COCHE oculta caida/orientacion (un coche no
+  vuelca), arranca en 4,5 g y estrena la tarjeta ENLACE CON EL COCHE, todavia
+  pendiente del enlace OBDII de la 1.72s. MOTO mantiene MODO MOTO y voz.
+- Ajustes independientes por perfil (nivel, ventana ADAPT., voz y
+  caida/orientacion) con claves propias; MOVIL sigue usando las claves de
+  siempre, asi que actualizar no pierde nada. Primer uso de un perfil con su
+  valor recomendado (el coche 4,5 g) y la ventana que ya habia.
+- Home muestra VEHICULO: <perfil> y el indice de Configuracion marca el perfil
+  activo. El perfil viaja en ajustes.txt y en el CSV de calibracion (columna
+  vehicle y cabecera # vehiculo=).
+- Referencias y analisis: docs/referencia/OBDII (LEEME con SHA-256 de Torque y
+  del manual, ANALISIS-TORQUE.md con el analisis REA).
+
+Motivo: pedido del usuario. Sensores se divide en tres perfiles con los controles
+de cada vehiculo, empezando por el coche con OBDII (adaptador ELM327 Bluetooth
+clasico).
+
+Prueba realizada: testDebugUnitTest (173 pruebas, 0 fallos; 9 nuevas de
+VehicleProfileTest), lintDebug (0 errores) y assembleRelease. Revisado en el OPPO
+cambiando de perfil: COCHE sin caida/orientacion y con ENLACE, MOTO con
+caida/orientacion, y el nivel independiente (COCHE 5,0 g, MOVIL 3,5 g).
+Resultado: compila, verifica y revisado en el movil.
+APK generado: APK´s/Segu-Luky-1.71s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.71s-mapping.txt.gz
+Pendientes: 1.72s enlace OBDII (ELM327 Bluetooth SPP, datos en vivo, velocidad
+del coche); 1.73s regla de choque del coche (golpe + caida de velocidad) y sus
+ajustes; 1.74s evidencia de airbag/choque (DTC, parada de motor, buscador de
+senal). Siguen abiertas las pruebas de comportamiento
+(§5, §6, §8) y el destello de T. PROMEDIO en ruta.
+
+======================================================================
+V-1.72s
+======================================================================
+
+Fecha: 14/11/2026
+Version: 1.72s (versionCode 59)
+
+Cambio:
+- Perfil COCHE con enlace real al adaptador ELM327 por Bluetooth clasico (SPP,
+  UUID 00001101-0000-1000-8000-00805F9B34FB).
+- Tarjeta ENLACE CON EL COCHE: elegir adaptador emparejado, CONECTAR, CORTAR y
+  BUSCAR, con velocidad, RPM, acelerador y refrigerante en vivo, mas protocolo,
+  lecturas/s, tension y numero de codigos de averia.
+- Arranque ATZ/ATE0/ATL0/ATS0/ATH1/ATSP0; velocidad cada 200 ms y el resto cada
+  segundo; reconexion (3 intentos) y estados SIN PERMISO, SIN ADAPTADOR,
+  CONECTANDO, SIN DATOS, EN MARCHA y ERROR.
+- Android 12+: pide BLUETOOTH_CONNECT al buscar; permisos Bluetooth opcionales
+  en el manifest.
+- En perfil COCHE y monitor en marcha, la velocidad del adaptador (menos de 2 s)
+  manda sobre el GPS. El enlace no toca el camino del SOS: si falla se sigue con
+  el movil y el GPS.
+- Solo lectura: nunca se borran codigos ni se escribe en la centralita.
+- Datos de conexion sacados del APK de referencia de Torque (analisis del DEX):
+  UUID, familia de comandos AT, protocolos y PIDs. Documento: docs/OBDII.md.
+
+Motivo: pedido del usuario ("usando las apk de referencia como fuente de los
+datos de conexion podemos implementarlo para coche").
+
+Prueba realizada: testDebugUnitTest (183 pruebas, 0 fallos; 10 nuevas de
+ObdParserTest con respuestas reales del ELM327), lintDebug (0 errores) y
+assembleRelease. En el OPPO la tarjeta pide el permiso de Bluetooth, lista los
+adaptadores emparejados (ninguno todavia) y avisa de que hay que emparejar el
+ELM327; los cuatro valores quedan en raya hasta que haya coche.
+Resultado: compila, verifica y revisado en el movil; falta probarlo con el
+adaptador y el coche reales.
+APK generado: APK´s/Segu-Luky-1.72s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.72s-mapping.txt.gz
+Pendientes: 1.73s regla de choque del coche (golpe + caida de velocidad) con
+esta velocidad; 1.74s evidencia de airbag (codigos tras el golpe, parada de motor
+y buscador de senal). Probar el enlace con el ELM327 en el coche.
+
+
+
+======================================================================
+V-1.73s
+======================================================================
+
+Fecha: 14/11/2026
+Version: 1.73s (versionCode 60)
+
+Cambio:
+- Clasificador bache/accidente en cada golpe contado: RUIDO, BACHE, GOLPE DURO o
+  CHOQUE, con puntuacion por pico, ancho del impacto, caida de velocidad, motor
+  calado y cambio de postura. Se reevalua a los 2 s con la velocidad de ese
+  momento.
+- Solo mide: el veredicto va al registro y al estado de la pantalla. El SOS sigue
+  disparandose igual hasta ajustar los umbrales con datos reales del coche.
+- Sin dato de velocidad no se inventa un choque: como mucho GOLPE DURO.
+- 8 pruebas nuevas (ImpactClassifierTest).
+
+Motivo: el objetivo del usuario es distinguir lo mejor posible un golpe real de un
+bache grande. Se empieza midiendo, sin cambiar el disparo.
+
+Prueba realizada: testDebugUnitTest (191 pruebas, 0 fallos), lintDebug (0 errores)
+y assembleRelease. Verificado en el OPPO que la app arranca y la tarjeta del coche
+sigue igual; el veredicto aparecera en el registro al primer golpe real.
+Resultado: compila, verifica e instalado. Sin datos de campo todavia.
+APK generado: APK´s/Segu-Luky-1.73s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.73s-mapping.txt.gz
+Pendientes: conectar el clasificador al disparo cuando haya datos; 1.74s evidencia
+de choque (codigos, motor y buscador de senal). Probar en coche y en moto.
+
+======================================================================
+V-1.74s
+======================================================================
+
+Fecha: 14/11/2026
+Version: 1.74s (versionCode 61)
+
+Cambio:
+- Grabacion de calibracion en bloques de 15 minutos; solo se conserva el de
+  mayor puntuacion (40% bandas de velocidad, 25% filas con velocidad valida,
+  20% Hz reales, 15% actividad). El resto se borra al cerrar cada bloque.
+- Tope de seguridad de 4 h por sesion: se detiene sola y lo anota.
+- CalibrationRetention puro con 6 pruebas (197 en total).
+
+Motivo: acotar el espacio que ocupan las grabaciones (el aprendizaje no crece:
+son 4 numeros por soporte) y quedarse con el bloque mas util.
+APK generado: APK´s/Segu-Luky-1.74s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.74s-mapping.txt.gz
+Pendientes (en 1.75s): mostrar el bloque guardado en la tarjeta y poder borrarlo.
+
+======================================================================
+V-1.75s
+======================================================================
+
+Fecha: 14/11/2026
+Version: 1.75s (versionCode 62)
+
+Cambio:
+- La tarjeta DIAGNOSTICO > ARCHIVOS DE CALIBRACION ya dice cual es el bloque de
+  15 min guardado, con su puntuacion y lo que ocupa en MB.
+- Boton BORRAR GRABACION que usa CalibrationRepository.clearBestBlock(); el
+  bloque y su puntuacion quedan limpios y se anota en el registro.
+- CalibrationRepository.bestBlockBytes() para el tamano.
+
+Motivo: cerrar lo que quedo pendiente en la 1.74s (la UI del bloque guardado).
+Prueba realizada: testDebugUnitTest (197 pruebas, 0 fallos), lintDebug (0
+errores) y assembleRelease; verificado en el OPPO.
+APK generado: APK´s/Segu-Luky-1.75s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.75s-mapping.txt.gz
+Pendientes: evidencia de choque (DTC antes/despues, motor calado, buscador de
+senal) y conectar el clasificador bache/accidente al disparo cuando haya datos.
+
+======================================================================
+V-1.76s
+======================================================================
+
+Fecha: 14/11/2026
+Version: 1.76s (versionCode 63)
+
+Cambio:
+- SOPORTE DEL MOVIL se filtra por vehiculo: MOVIL bolsillo/mochila; COCHE coche;
+  MOTO manillar/deposito, con bolsillo y mochila como apoyo. Fuera combinaciones
+  sin sentido (deposito en coche).
+- Nuevo soporte Coche en MountProfile, con aprendizaje propio.
+- Al cambiar de vehiculo se corrige el soporte si el elegido no vale.
+- 3 pruebas nuevas (200 en total).
+
+Motivo: pedido del usuario ("el soporte tiene que ir de acuerdo con el vehiculo").
+Prueba realizada: testDebugUnitTest (200 pruebas, 0 fallos), lintDebug (0 errores)
+y assembleRelease; verificado en el OPPO cambiando de perfil.
+APK generado: APK´s/Segu-Luky-1.76s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.76s-mapping.txt.gz
+Pendientes: evidencia de choque (DTC, motor calado, buscador de senal) y conectar
+el clasificador bache/accidente al disparo con datos reales.
+
+======================================================================
+V-1.77s
+======================================================================
+
+Fecha: 14/11/2026
+Version: 1.77s (versionCode 64)
+
+Cambio:
+- Al cambiar de vehiculo la tarjeta SOPORTE DEL MOVIL muestra el soporte aplicado.
+- Version de correccion sobre 1.76s (filtrado de soportes por vehiculo).
+
+Motivo: en COCHE el filtro ya era correcto pero la etiqueta seguia en Bolsillo.
+APK generado: APK´s/Segu-Luky-1.77s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.77s-mapping.txt.gz
+
+
+
+
+======================================================================
+V-1.78s (versionCode 65)
+======================================================================
+
+Entrada reconstruida desde CHANGELOG.md.
+
+Cambio:
+- En COCHE el soporte es Sin definir / Bolsillo / Guantera / Personalizado;
+  el soporte generico "Coche" pasa a llamarse Guantera y se aplica al entrar
+  en COCHE desde otro soporte.
+Motivo: el telefono en un coche se deja en la guantera, no suelto.
+Prueba realizada: 200 pruebas unitarias en verde (las de soportes adaptadas
+a Guantera).
+Resultado: compila y verifica; pendiente verlo en el movil.
+APK generado: APK´s/Segu-Luky-1.78s.apk
+Pendientes: ninguno propio.
+
+======================================================================
+V-1.79s (versionCode 66)
+======================================================================
+
+Entrada reconstruida desde CHANGELOG.md.
+
+Cambio:
+- B1 del plan de mejoras: jerkGPerSecond estaba declarado y no puntuaba.
+  Ahora aporta +10 solo cuando no hay dato de velocidad, es decir cuando el
+  acelerometro es la unica evidencia; con velocidad conocida no suma nada
+  para no contar dos veces la misma sacudida.
+Motivo: critica de la revision externa (senal muerta y doble conteo).
+Prueba realizada: nueva prueba de que el jerk sube el score sin velocidad y
+lo deja igual con velocidad.
+Resultado: compila y verifica.
+APK generado: APK´s/Segu-Luky-1.79s.apk
+Pendientes: ninguno propio.
+
+======================================================================
+V-1.80s (versionCode 67)
+======================================================================
+
+Entrada reconstruida desde CHANGELOG.md.
+
+Cambio:
+- B2 secuencia: ImpactSequence e ImpactSampleRecorder analizan la ventana del
+  golpe (forma, giro, desaceleracion y recuperacion) con picos, RMS, cruces,
+  saturacion y motor calado; buffer circular de 20 s.
+- B3 ancho y giro: ancho con histeresis (entra con el umbral, cierra tras
+  20 ms por debajo del 60 %) y giroscopio real en cada muestra; la rotacion
+  solo puntua con actitud calibrada y la secuencia se reevalua a los 2 s.
+- B4 ritmo de badenes: memoria de los 10 ultimos golpes; cuatro o mas golpes
+  regulares restan 8 puntos a un golpe duro, pero un choque nunca se
+  desmonta por parecer un ritmo de badenes.
+Motivo: medir la secuencia completa en vez de un unico pico.
+Prueba realizada: 230 pruebas (19 nuevas desde la 1.79s) y lintDebug sin
+errores.
+Resultado: compila y verifica.
+APK generado: APK´s/Segu-Luky-1.80s.apk
+Pendientes: los del plan de mejoras (A y C ya en la 1.81s).
+
+======================================================================
+V-1.81s (versionCode 68)
+======================================================================
+
+Entrada reconstruida desde CHANGELOG.md.
+
+Cambio:
+- Buffer por tiempo: 4.000 huecos (20 s a 200 Hz) en vez de 2.000, que a los
+  148 Hz reales solo cubrian 13,5 s y no dejaban sitio a la ventana de 15 s.
+- Ventanas de 5 y 15 s: DECEL_WINDOW_MS y RECOVERY_WINDOW_MS estaban
+  declaradas sin usar; ahora hay hitos a los 5 s y a los 15 s sobre el mismo
+  golpe, con la cobertura real en el registro ("completa" o "INCOMPLETA").
+- Ancho por resolucion (A): la tolerancia crece con el intervalo de muestreo
+  y el ancho solo puntua si es fiable (>= 50 Hz y 3 muestras por encima).
+- Calidad del giro (B): la rotacion se valida con su propia lectura (fresca
+  < 100 ms, caduca a 200 ms) y ya no depende de la orientacion calibrada.
+- Badenes condicionados (C): la resta exige contexto benigno y 6 golpes, con
+  mediana y desviacion absoluta mediana.
+Motivo: respuesta a la revision critica de la 1.80s sin tocar los pesos.
+Prueba realizada: 242 pruebas (6 nuevas) y lintDebug sin errores.
+Resultado: compila y verifica.
+APK generado: APK´s/Segu-Luky-1.81s.apk
+Pendientes: los cuatro puntos de la revision de la 1.81s (1.82s).
+
+======================================================================
+V-1.82s (versionCode 69)
+======================================================================
+
+Fecha: 15/11/2026
+Version: 1.82s (versionCode 69)
+
+Cambio:
+- Rescate de bolsillo: la velocidad que decide si un golpe fue en marcha
+  tenia una ventana de 60 s (RECENT_LOCATION_WINDOW_MS), asi que un dato del
+  semaforo anterior podia promover a validacion un golpe con el movil quieto.
+  Ahora usa POCKET_SPEED_MAX_AGE_MS = 5 s, reutilizado por recentSpeedWithin
+  (tambien para el jerk, 10 s).
+- Rescate de bolsillo: el margen tras el golpe pasa de 2 s a 6 s y el
+  movimiento que cancela el rescate sube a POCKET_MOTION_THRESHOLD_G = 0,45 g.
+  Con 0,15 g la vibracion del motor cancelaba el rescate justo en el caso
+  para el que existe; el giroscopio tambien cuenta como manejo del aparato.
+- La promocion del candidato ya no clasifica un golpe que no ha ocurrido:
+  onValidationStarted(startedAt, fromPromotion) y el servicio solo llama a
+  assessImpact si la validacion viene de un golpe real.
+- assessImpact(trigger): el instante del golpe lo pone el detector, no la
+  ultima muestra del buffer. Al promover, la muestra era de 15 s antes, la
+  ventana de impacto salia vacia e ImpactPeriodicity recibia una entrada
+  falsa que podia fabricar un patron repetitivo y restar 8 puntos.
+- ImpactSequence.evaluate: los "cruces" cuentan subidas por encima del
+  umbral, no muestras por encima (a 100 Hz cualquier golpe regalaba los 10
+  puntos de rebote). La fase "giro" ya no depende de una comparacion
+  tautologica: exige rotacion y calidad de giroscopio.
+- El clasificador puntual recibe speedAfterKmh = null en el instante del
+  golpe: pasar la misma velocidad como antes y despues daba una caida de
+  0 km/h y restaba siempre 6 puntos por "velocidad intacta".
+- Se quita el BOM de AccidentDetector.kt (era el unico .kt con BOM).
+
+Motivo: los cuatro puntos de la revision de la 1.81s, mas la reparacion de
+esta bitacora (rutas partidas por el caracter de APK´s, entrada de la 1.53s
+sin cuerpo y bloques fuera de orden).
+Prueba realizada: testDebugUnitTest (247 pruebas, 0 fallos; 5 nuevas:
+velocidad de mas de 5 s no promueve, el rebote no cancela el rescate, la
+promocion avisa, un solo golpe no regala el rebote y la fase de giro exige
+calidad) y lintDebug (0 errores, 9 avisos), mas assembleRelease.
+Resultado: compila y verifica; pendiente la prueba en carretera.
+APK generado: APK´s/Segu-Luky-1.82s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.82s-mapping.txt.gz
+Pendientes: probar en el movil que un golpe con el telefono en el bolsillo a
+mas de 20 km/h abre la validacion, y que un golpe aparcado ya no la abre.
+
+======================================================================
+V-1.93s (versionCode 80)
+======================================================================
+
+Fecha: 17/11/2026
+Version: 1.93s (versionCode 80)
+
+Cambio:
+- Sensores en oscuro: las filas usan surfaceVariant y texto del tema.
+- La fila SENSOR separa etiqueta y valor; valor corto 0.00 g / 2.5 g.
+- La barra superior aplica insets horizontales seguros en horizontal.
+- La barra de Sensores/Configuracion tambien respeta esos insets.
+
+Motivo: corregir contraste en oscuro y botones tapados por la barra del sistema
+al girar el telefono.
+Prueba realizada: testDebugUnitTest (253 pruebas, 0 fallos), lintDebug (0
+errores, 9 avisos), assembleRelease e instalacion en OPPO CPH2695 vertical y
+horizontal.
+Resultado: compila, verifica y ambas pantallas quedan legibles y accesibles.
+APK generado: APK\u00B4s/Segu-Luky-1.93s.apk
+Mapping archivado: APK\u00B4s/mapping/Segu-Luky-1.93s-mapping.txt.gz
+Pendientes: confirmar en Redmi al reconectarlo.
+
+======================================================================
+V-1.92s (versionCode 79)
+======================================================================
+
+Fecha: 17/11/2026
+Version: 1.92s (versionCode 79)
+
+Cambio:
+- Configuracion y sensores quedan separados entre si con 8 dp.
+- El grupo izquierdo se acerca al titulo; el titulo sigue centrado.
+- Los iconos recuperan area tactil de 48 dp con circulo visible de 38 dp.
+- Informacion permanece en el extremo derecho.
+
+Motivo: distribuir mejor la barra superior en pantallas estrechas.
+Prueba realizada: testDebugUnitTest (253 pruebas, 0 fallos), lintDebug (0
+errores, 9 avisos), assembleRelease e instalacion en OPPO CPH2695.
+Resultado: compila, verifica y los iconos quedan separados y cercanos al titulo.
+APK generado: APK\u00B4s/Segu-Luky-1.92s.apk
+Mapping archivado: APK\u00B4s/mapping/Segu-Luky-1.92s-mapping.txt.gz
+Pendientes: confirmar la misma distribucion en el Redmi.
+
+======================================================================
+V-1.91s (versionCode 78)
+======================================================================
+
+Fecha: 17/11/2026
+Version: 1.91s (versionCode 78)
+
+Cambio:
+- Barra superior: titulo Segu-Luky centrado y version debajo.
+- Informacion al extremo derecho; engranaje y sensores a la izquierda.
+- Titulo/version adaptan tamano en pantallas estrechas para no recortarse.
+- Iconos de barra con area tactil de 40 dp y circulo visible de 38 dp.
+
+Motivo: corregir el recorte y el desequilibrio vistos en el OPPO.
+Prueba realizada: testDebugUnitTest (253 pruebas, 0 fallos), lintDebug (0
+errores, 9 avisos), assembleRelease e instalacion en OPPO CPH2695 (720x1604,
+320 dpi).
+Resultado: compila, verifica y la barra queda centrada sin solapamientos.
+APK generado: APK\u00B4s/Segu-Luky-1.91s.apk
+Mapping archivado: APK\u00B4s/mapping/Segu-Luky-1.91s-mapping.txt.gz
+Pendientes: confirmar la misma barra en el Redmi al reconectarlo.
+
+======================================================================
+V-1.90s (versionCode 77)
+======================================================================
+
+Fecha: 17/11/2026
+Version: 1.90s (versionCode 77)
+
+Cambio:
+- En modo Coche, la fila del selector MODO incluye dos cuadros de velocidad:
+  GPS a la izquierda y OBD2 a la derecha.
+- GPS usa `snapshot.speedKmh`; OBD2 usa `ObdState.freshSpeed()` (2 s maximo).
+- Los tres elementos quedan en la misma linea y se reparten el ancho.
+- Sin dato se muestra `-- km/h`; Bolsillo y Moto conservan el MODO centrado.
+
+Motivo: tener las dos velocidades del coche visibles sin entrar en Sensores.
+Prueba realizada: testDebugUnitTest (253 pruebas, 0 fallos), lintDebug (0
+errores, 9 avisos), assembleRelease, instalacion en Redmi y captura en modo
+Coche.
+Resultado: compila, verifica y muestra GPS / MODO / OBD2 en una linea.
+APK generado: APK\u00B4s/Segu-Luky-1.90s.apk
+Mapping archivado: APK\u00B4s/mapping/Segu-Luky-1.90s-mapping.txt.gz
+Pendientes: probar con GPS y adaptador OBD2 reales para ver valores en vivo.
+
+======================================================================
+V-1.89s (versionCode 76)
+======================================================================
+
+Fecha: 17/11/2026
+Version: 1.89s (versionCode 76)
+
+Cambio:
+- El control del tema sale de Configuracion: ahora se alterna tocando el
+  titulo "Segu-Luky" de la barra superior.
+- El titulo conserva la version al lado, tiene area tactil y etiqueta
+  accesible para lectores de pantalla.
+- La preferencia sigue en `segu_theme`; el modo claro sigue siendo el inicial.
+
+Motivo: dejar el cambio visual a un toque desde la pantalla principal, sin
+entrar en ajustes.
+Prueba realizada: testDebugUnitTest (253 pruebas, 0 fallos), lintDebug (0
+errores, 9 avisos), assembleRelease, instalacion en Redmi.
+Resultado: compila, verifica y arranca en 1.89s.
+APK generado: APK\u00B4s/Segu-Luky-1.89s.apk
+Mapping archivado: APK\u00B4s/mapping/Segu-Luky-1.89s-mapping.txt.gz
+Pendientes: confirmar en el Redmi el toque sobre el titulo; MIUI bloquea la
+inyeccion de taps por ADB en este equipo.
+
+======================================================================
+V-1.88s (versionCode 75)
+======================================================================
+
+Fecha: 17/11/2026
+Version: 1.88s (versionCode 75)
+
+Cambio:
+- Nuevo ajuste TEMA VISUAL en Configuracion: claro (actual) u oscuro.
+- El modo oscuro adapta fondo, tarjetas, textos, bordes, tarjeta de estado,
+  nivel de audio, barras de SOS y barras de estado/navegacion.
+- La preferencia se guarda en `segu_theme` y se conserva al reiniciar.
+- El modo claro sigue siendo el valor inicial.
+
+Motivo: ofrecer un modo de menos luz y menor consumo en pantallas AMOLED sin
+tocar la deteccion ni los umbrales.
+Prueba realizada: testDebugUnitTest (253 pruebas, 0 fallos), lintDebug (0
+errores, 9 avisos), assembleRelease, instalacion en Redmi y captura de ambos
+temas.
+Resultado: compila, verifica y arranca en claro; el modo oscuro se comprobo
+visualmente con un build temporal y se restauro el claro para la release.
+APK generado: APK\u00B4s/Segu-Luky-1.88s.apk
+Mapping archivado: APK\u00B4s/mapping/Segu-Luky-1.88s-mapping.txt.gz
+Pendientes: probar la alternancia tactil desde Configuracion en el Redmi y
+medir consumo real con el tema oscuro.
+
+======================================================================
+V-1.87s (versionCode 74)
+======================================================================
+
+Fecha: 17/11/2026
+Version: 1.87s (versionCode 74)
+
+Cambio:
+- La velocidad no apaga sensores: el acelerometro y la deteccion siguen
+  siempre activos. La velocidad solo limita el muestreo maximo.
+- En marcha (>15 km/h) se permite el nivel que pida el aprendizaje, incluido
+  100 Hz. Parado, lento o sin velocidad se limita como maximo a 50 Hz.
+- Histeresis 15/10 km/h con 5 s de permanencia; sin velocidad se usa el modo
+  intermedio seguro.
+- Giroscopio solo en candidato/validacion.
+
+Motivo: ahorro de bateria sin crear un apagado por velocidad.
+Prueba realizada: testDebugUnitTest (253 pruebas, 0 fallos), lintDebug (0
+errores, 9 avisos), assembleRelease.
+Resultado: compila y verifica.
+APK generado: APK´s/Segu-Luky-1.87s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.87s-mapping.txt.gz
+Pendientes: medir consumo real en el Redmi y validar el cambio de frecuencia.
+
+======================================================================
+V-1.86s (versionCode 73)
+======================================================================
+
+Fecha: 17/11/2026
+Version: 1.86s (versionCode 73)
+
+Cambio:
+- Informacion > Compartir usa el enlace automatico a la ultima release:
+  https://github.com/LCJ355/Segu-Luky/releases/latest
+- MODO lee el perfil guardado en preferencias, no el estado temporal del monitor;
+  al pasar a MONITOR OFF ya no vuelve a Bolsillo.
+
+Motivo: corregir los dos puntos pendientes de la revision de interfaz.
+Prueba realizada: testDebugUnitTest (248 pruebas, 0 fallos), lintDebug (0
+errores, 9 avisos), assembleRelease.
+Resultado: compila y verifica.
+APK generado: APK´s/Segu-Luky-1.86s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.86s-mapping.txt.gz
+Pendientes: confirmar en dispositivo el enlace compartido y la persistencia de MODO.
+
+======================================================================
+V-1.85s (versionCode 72)
+======================================================================
+
+Fecha: 16/11/2026
+Version: 1.85s (versionCode 72)
+
+Cambio:
+- Boton - M O D O - bajo el SOS, con el tamano de MONITOR, texto verde y
+  rotacion Bolsillo / Moto / Coche (vehiculo + soporte).
+- Corregido el cambio de modo: notifyConfigChanged ya no arranca el servicio
+  cuando el monitor esta parado, evitando que onDestroy resetee el estado.
+- Nivel de audio: circulo naranja disponible / punto verde activo, seleccionable,
+  y se activa automaticamente al iniciar MONITOR (pide microfono si falta).
+- Eliminadas la linea VEHICULO y la linea MOVIMIENTO DEL MOVIL.
+
+Motivo: acceso rapido a modo y audio, y limpieza de la pantalla principal.
+Prueba realizada: testDebugUnitTest (248 pruebas, 0 fallos), lintDebug (0
+errores, 9 avisos), assembleRelease.
+Resultado: compila y verifica.
+APK generado: APK´s/Segu-Luky-1.85s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.85s-mapping.txt.gz
+Pendientes: validar el cambio de modo y el audio en un recorrido real.
+
+======================================================================
+V-1.84s (versionCode 71)
+======================================================================
+
+Fecha: 16/11/2026
+Version: 1.84s (versionCode 71)
+
+Cambio:
+- Barra superior: los tres iconos, Segu-Luky y la version forman un bloque
+  centrado; el nombre pasa a 24 sp y el espaciado queda ajustado.
+- Sensores: encabezado SENSORES centrado y eliminada la seccion GRABACION DE
+  SENSORES (OPCIONAL) con sus controles, archivos y exportacion.
+- Coche: CAIDA / ORIENTACION vuelve a mostrarse y se activa por defecto para
+  detectar vuelcos; el estado se muestra como VOLCADO.
+- Bolsillo: elegir ese soporte activa CAIDA / ORIENTACION; los demas soportes
+  no la cambian y el interruptor sigue siendo modificable.
+
+Motivo: ajustes de interfaz y correccion de la suposicion de que un coche no
+puede volcar.
+Prueba realizada: testDebugUnitTest (248 pruebas, 0 fallos), lintDebug (0
+errores, 9 avisos), assembleRelease.
+Resultado: compila y verifica; pendiente prueba controlada de vuelco en coche.
+APK generado: APK´s/Segu-Luky-1.84s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.84s-mapping.txt.gz
+Pendientes: validar en carretera el vuelco y el soporte Bolsillo con datos reales.
+
+======================================================================
+V-1.83s (versionCode 70)
+======================================================================
+
+Fecha: 16/11/2026
+Version: 1.83s (versionCode 70)
+
+Cambio:
+- Telegram: el protocolo espera y reintenta los avisos del bot que sigan
+  pendientes en vez de cerrar su cola al terminar las llamadas. Se anade
+  DispatchStep.TELEGRAM, watchdog propio y limpieza de la escalada al cambiar
+  de fase.
+- GPS: al desactivarse el GPS se vuelven a solicitar las actualizaciones del
+  proveedor de red para no perder velocidad ni la ultima posicion util.
+- Limpieza interna: variables/parametros sin uso y avisos de compilacion.
+
+Motivo: incorporar a la linea publicada las correcciones de la revision de
+fiabilidad del despacho.
+Prueba realizada: testDebugUnitTest (247 pruebas, 0 fallos), lintDebug (0
+errores, 9 avisos), assembleRelease, comprobar-apk.ps1 (firma y datos
+personales correctos).
+Resultado: compila y verifica; pendiente prueba controlada de Telegram y red.
+APK generado: APK´s/Segu-Luky-1.83s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.83s-mapping.txt.gz
+Pendientes: probar el envio de Telegram con red lenta y contactos de prueba.
+
+======================================================================
+V-1.94s (versionCode 81)
+======================================================================
+
+Fecha: 20/11/2026
+Version: 1.94s (versionCode 81)
+
+Cambio:
+- Boton BUSCAR CHATS en el editor de cada contacto (TelegramSos.discoverChats):
+  pide getUpdates al bot con offset=-100 y lista los chats que ya le
+  escribieron, del mas reciente al mas antiguo, sin repetir.
+- TelegramChat/ChatSearch/parseChats: lee my_chat_member, message,
+  edited_message y channel_post; nombre desde title, first_name+last_name o
+  username; tipo privado/grupo/canal. Chats con numero no valido se descartan.
+- Mensajes de error concretos: lista vacia, clave no valida (401), webhook
+  configurado (que impide leer los mensajes) y descripcion de la API.
+- Tocar un chat rellena Numero de chat del bot; solo queda GUARDAR.
+- ENVIAR PRUEBA manda a todos los contactos con bot (antes solo al primero) e
+  informa de enviados y del motivo de cada fallo.
+- Instrucciones dentro de la app (pasos 7 y 8) reescritas para el flujo nuevo.
+- Historial dentro de la app: se anaden las entradas de 1.83s a 1.93s, que
+  faltaban, y la de 1.94s.
+
+Motivo: el usuario se atasco configurando Telegram porque no sabia que numero de
+chat ponerle a cada contacto; la app le mandaba a mirar getUpdates en el
+navegador y copiar el numero a mano.
+Prueba realizada: testDebugUnitTest (257 pruebas, 0 fallos), lintDebug (0
+errores, 9 avisos), assembleRelease, comprobar-apk.ps1 (firma y datos
+personales correctos).
+Resultado: probado en el movil OPPO CPH2695 el 20/11/2026. Instalado con
+adb install -r sobre la 1.93s, la pantalla principal muestra V-1.94s, en
+Configuracion > CONTACTOS SOS > EDITAR > ENVIAR TELEGRAM aparece BUSCAR CHATS y
+al pulsarlo consulta de verdad al bot y contesta "El bot no ha recibido ningun
+mensaje. Que cada contacto abra el bot y pulse INICIAR/START, y vuelve a
+buscar." Falta que un contacto pulse /start para ver la lista con nombres.
+APK generado: APK´s/Segu-Luky-1.94s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.94s-mapping.txt.gz
+Pendientes: ver la lista real de chats cuando un contacto pulse /start; revisar
+los avisos de impacto (assessImpact), la histeresis de countUpCrossings, la
+cache de UpdateChecker y el SHA256SUMS del mapping.
+
+======================================================================
+V-1.95s (versionCode 82)
+======================================================================
+
+Fecha: 20/11/2026
+Version: 1.95s (versionCode 82)
+
+Cambio:
+- AccidentDetector.abandonOrphanedCountdown(): si el detector se restaura en
+  fase COUNTDOWN y no hay cuenta atras viva en el servicio, la descarta y vuelve
+  a MONITORING. Se llama desde activateMonitoring cuando countdownEndsAt es null.
+- AccidentDetector.restoreRuntime(): se quita el `!!` sobre la validacion
+  restaurada; immobileSince se valida contra el inicio de la validacion y, si
+  cae fuera, arranca en el instante actual.
+- SafetyMonitorService.assessImpact(): el diagnostico diferido de 2 s comprueba
+  que hitAtMs sigue siendo el ultimo impacto registrado antes de sobrescribir
+  lastImpact/impactAssessment.
+- Tres pruebas nuevas en AccidentDetectorTest (cuenta atras huerfana, no tocar
+  la validacion en curso, inmovilidad restaurada fuera de intervalo).
+- Historial dentro de la app con la entrada 1.95s.
+
+Motivo: la auditoria del algoritmo de deteccion SOS pedida por el usuario. El
+fallo de la cuenta atras huerfana dejaba el detector sordo para siempre tras
+matar el proceso a mitad de cuenta atras: decia "monitor activo" pero no habria
+avisado de ningun accidente.
+Prueba realizada: testDebugUnitTest (262 pruebas, 0 fallos), lintDebug (0
+errores, 9 avisos), assembleRelease, comprobar-apk.ps1 (firma y datos
+personales correctos).
+Resultado: compila y verifica; firma SHA-256
+e0e5a8fd...08cfe2109e sin cambios.
+APK generado: APK´s/Segu-Luky-1.95s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.95s-mapping.txt.gz
+Pendientes: probar en el movil el arranque tras matar la app en cuenta atras y
+una PRUEBA DE GOLPE para confirmar que vuelve a avisar.
+======================================================================
+V-1.96s (versionCode 83)
+======================================================================
+
+Fecha: 21/11/2026
+Version: 1.96s (versionCode 83)
+
+Cambio:
+- SosLocationFollowUp / SosLocationFollowUpRepository (nuevos): seguimiento de
+  ubicacion posterior al SOS, guardado en disco (segu_sos_follow_up), ventana de
+  15 min, maximo 5 reenvios y minimo de 60 s y 50 m entre reenvios.
+- SafetyMonitorService: armLocationFollowUp() al terminar el protocolo y
+  maybeSendLocationFollowUp() desde onLocationChanged. El reenvio sale por SMS y
+  por el bot de Telegram; para WhatsApp y el enlace t.me queda un aviso con un
+  toque, una sola vez por aviso. Se limpia al cancelar el SOS y al detener el
+  monitor.
+- Ids de cola propios (<evento>#ubiN) para que el outbox de Telegram y WhatsApp
+  no descarte el reenvio como repetido.
+- SafetyModels.followUpSosMessage(): texto del reenvio.
+- Refactor sin cambio de comportamiento: sendSosSms delega en sendSms y los
+  avisos manuales aceptan titulo, cuerpo, requestCode y notificationId.
+- SosLocationFollowUpTest: 13 pruebas nuevas.
+- Historial dentro de la app con la entrada 1.96s.
+
+Motivo: pregunta del usuario sobre que ocurre si el SOS sale sin situacion GPS.
+Hasta ahora, si la posicion llegaba despues del envio, los contactos se quedaban
+con "ubicacion GPS no disponible" para siempre.
+Prueba realizada: testDebugUnitTest (275 pruebas, 0 fallos), lintDebug (0
+errores, 9 avisos), assembleRelease, comprobar-apk.ps1.
+Resultado: compila y verifica. Queda pendiente la prueba real en el movil, que
+tiene la ubicacion precisa denegada.
+APK generado: APK´s/Segu-Luky-1.96s.apk
+Mapping archivado: APK´s/mapping/Segu-Luky-1.96s-mapping.txt.gz
+Pendientes: probar en el movil el SOS sin GPS y comprobar que llega el reenvio
+cuando aparece la posicion; confirmar que WhatsApp y t.me solo avisan una vez.
+======================================================================
+V-1.97s (versionCode 84)
+======================================================================
+
+Fecha: 25/11/2026
+Version: 1.97s (versionCode 84)
+
+Cambio:
+- Nuevo sensor externo WT9011DCL-BT50 por BLE para detectar vuelco por
+  inclinacion. Se anuncia como WT901BLE67, servicio FFE5, notificaciones FFE4 y
+  escritura FFE9; tramas 55 61 de 20 bytes.
+- Wt9011Protocol / Wt9011Config: parser de las tramas 0x61 y de la variante
+  clasica de 11 bytes, escalas 16 g / 2000 grados/s / 180 grados y plan de
+  configuracion a 6 ejes, 50 Hz y mascara 0x07 con 130 ms entre ordenes.
+- Wt9011TiltWatch: referencia de vertical aprendida con la moto quieta,
+  inclinacion X/Y con pasa-bajos de gravedad (350 ms), umbral ajustable 50-60
+  grados (55 por defecto), 5 s sostenidos, histeresis de 5 grados y rearme tras
+  3 s vertical.
+- Wt9011Controller: escaneo BLE, conexion GATT serializada, MTU 247, CCCD con
+  respaldo de 2,5 s, reconexion con espera creciente y estado en vivo a 5 Hz.
+- SafetyMonitorService: condicion de SOS independiente y no excluyente; usa la
+  misma cuenta atras y el protocolo completo. Se arma al iniciar el monitor y se
+  suelta al detenerlo. Android 14+: tipo connectedDevice en el servicio.
+- MainActivity: tarjeta SENSOR DE VUELCO (WT9011) en Sensores (BUSCAR, CONECTAR,
+  CORTAR, CALIBRAR, X/Y en g, inclinacion, umbral y estado). Las dos columnas
+  laterales del SOS muestran ademas una flecha X/Y con el relleno de los 5 s.
+- AccidentDetector: confirmExternalFall() para distinguir el vuelco externo de
+  una confirmacion manual, sin cambiar las fases existentes.
+- Historial dentro de la app con la entrada 1.97s.
+
+Motivo: el usuario quiere una condicion de vuelco con un IMU externo montado en
+el chasis/asiento, independiente de los avisos del movil. El sensor ofrece X/Y
+reales y el rumbo no aporta nada al vuelco.
+Prueba realizada: testDebugUnitTest (298 pruebas, 0 fallos), lintDebug (0
+errores), assembleDebug y assembleRelease. Instalado sobre la 1.96s en el OPPO
+CPH2695 y probado con el sensor real WT901BLE67 · E8:B6:BE:8C:76:19: conexion,
+calibracion con la moto vertical, X/Y en vivo, flechas y etiquetas X/Y junto al
+SOS y disparo de la cuenta atras al inclinar.
+Resultado: compila, conecta, recibe tramas, calibra y dispara la cuenta atras.
+La calibracion automatica espera si la moto esta a mas de 10 grados (pata de
+cabra); CALIBRAR permite confirmar un montaje con pendiente. Un vuelco durante
+un SOS o un envio en curso se ignora.
+APK generado: (ver entrada de publicacion).
+Mapping archivado: (ver entrada de publicacion).
+Pendientes: validar en la moto en marcha (curvas, pata de cabra, baches y
+consumo del BLE); comprobar que CAIDA / ORIENTACION y el SOS manual siguen
+funcionando.
+======================================================================
+V-1.98s (versionCode 85)
+======================================================================
+
+Fecha: 25/11/2026
+Version: 1.98s (versionCode 85)
+
+Cambio:
+- La tarjeta SENSOR DE VUELCO (WT9011) solo aparece con TIPO DE VEHICULO en
+  MOTO. En MOVIL y COCHE no se muestra.
+- SafetyMonitorService: el sensor solo se enlaza al arrancar el monitor si el
+  perfil es MOTO; en los demas se desconecta. Cambiar de perfil con el monitor
+  parado corta el enlace BLE.
+- Android 14+: el tipo connectedDevice del servicio solo se declara en MOTO,
+  con el sensor activado y permiso de Bluetooth.
+- Instrucciones dentro de la app (punto 4) y TXT: el sensor es exclusivo de
+  MOTO.
+- Historial dentro de la app con la entrada 1.98s.
+- Limpieza del repositorio: APK´s conserva la 1.98s y las dos anteriores; las
+  1.82s-1.95s se retiran del arbol (hashes en HISTORICO-RETIRADO.txt), siguen en
+  tags/historial y sus releases antiguas dejan de listarse. Se retira el
+  diagrama FLUJO-SEGU-LUKY.pdf de la 1.11s.
+
+Motivo: el sensor esta montado en la moto; no debe estar activo ni gastar BLE
+en COCHE o MOVIL.
+Prueba realizada: testDebugUnitTest (298 pruebas, 0 fallos), lintDebug (0
+errores), assembleDebug y assembleRelease; instalado en el OPPO. En COCHE la
+tarjeta desaparece y el sensor queda desconectado; al volver a MOTO aparece de
+nuevo.
+Resultado: compila, verifica y el sensor queda limitado a MOTO.
+APK generado: (ver entrada de publicacion).
+Mapping archivado: (ver entrada de publicacion).
+Pendientes: validar en la moto en marcha que el enlace se mantiene en MOTO.
+======================================================================
+V-1.99s (versionCode 86)
+======================================================================
+
+Fecha: 26/11/2026
+Version: 1.99s (versionCode 86)
+
+Cambio:
+- Pantalla principal, MODO Moto: a la izquierda del boton aparece TEMP con la
+  temperatura interna del WT9011DCL-BT50 en texto grande; a la derecha, RUMBO
+  magnetico del movil.
+- La temperatura se pide por BLE con FF AA 27 40 00 (registro 0x40) cada 5 s y
+  se decodifica la respuesta 55 71 40 00 TL TH... con T=((TH<<8)|TL)/100 C.
+  No requiere desbloquear el sensor ni cambia la tasa de las tramas 0x61.
+- El parser reconoce ahora la trama 0x71 de 20 bytes (lectura de registros).
+- El rumbo usa PhoneHeading: vector de rotacion (o acelerometro + magnetometro
+  de respaldo), giro de pantalla y suavizado; solo informativo, no entra en el
+  detector ni en el SOS. Se activa solo en MOTO.
+- Las tarjetas TEMP/RUMBO solo aparecen en MOTO; en Coche y Bolsillo no cambian.
+- Actualizada la documentacion del sensor: el USB Type-C del BT50 es solo carga;
+  temperatura por BLE (registro 0x40).
+- Historial dentro de la app con la entrada 1.99s.
+
+Motivo: el usuario quiere ver la temperatura del sensor y el rumbo magnetico en
+la pantalla de Moto, junto al selector MODO.
+Prueba realizada: testDebugUnitTest (299 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO CPH2695 con el sensor real.
+Resultado: la pantalla muestra TEMP 25,6 C en naranja a la izquierda, MODO Moto
+en el centro y RUMBO 229 en cian a la derecha; el sensor sigue a 50 Hz y las
+flechas X/Y funcionan.
+APK generado: (ver entrada de publicacion).
+Mapping archivado: (ver entrada de publicacion).
+Pendientes: confirmar el rumbo con una brujula de referencia y validar la
+temperatura en marcha (cerca del motor subira respecto a la ambiente).
+======================================================================
+V-2.00s (versionCode 87)
+======================================================================
+
+Fecha: 26/11/2026
+Version: 2.00s (versionCode 87)
+
+Cambio:
+- En MODO Moto el sensor WT9011 se enlaza al abrir la pantalla principal,
+  aunque el monitor este parado, para comprobar la conexion y ver la
+  temperatura sin arrancar la vigilancia. Al salir de la app o cambiar a
+  Coche/Bolsillo se suelta; si el monitor vigila, el enlace se mantiene.
+- A la derecha de - M O D O - se muestra el eje Z del sensor en grande
+  (+1.00 g en la prueba). Sustituye al rumbo magnetico del movil; se retira
+  PhoneHeading y el campo headingDegrees.
+- La tarjeta SENSOR DE VUELCO (WT9011) muestra ahora X, Y y Z junto a la
+  temperatura interna (25,9 C en la prueba), con el monitor parado.
+- La temperatura sigue por BLE (registro 0x40) y las tramas 0x61 a 50 Hz.
+
+Motivo: el usuario queria ver la temperatura al conectar el sensor, no solo
+con MONITOR ON, y prefiere el eje Z del sensor en lugar del rumbo del movil.
+Prueba realizada: testDebugUnitTest (299 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO CPH2695 con el sensor real.
+Comprobado: con MONITOR OFF aparece TEMP 25,8 C y EJE Z +1.00 g; MONITOR ON
+mantiene X 0 / Y 6 y la temperatura; al pasar a Coche desaparecen las dos
+tarjetas; al volver a Moto reconecta solo (26,4 C); en Sensores se ven X/Y/Z y
+25,9 C.
+APK generado: APK´s/Segu-Luky-2.00s.apk (SHA-256
+0ea50baddbe64ad10f9568bd2a947a5f69ae0dd9538bc8794ab25d9cc2cf1971).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.00s-mapping.txt.gz.
+Pendientes: validar el eje Z con la moto inclinada y la temperatura en marcha.
+======================================================================
+V-2.01s (versionCode 88)
+======================================================================
+
+Fecha: 26/11/2026
+Version: 2.01s (versionCode 88)
+
+Cambio:
+- A la derecha de - M O D O - vuelve RUMBO, pero ahora es el rumbo magnetico
+  del propio WT9011 (angulo Z en 9 ejes), no el del movil ni la aceleracion Z.
+- Wt9011Config activa el magnetometro (FF AA 24 00 00) para que el angulo Z
+  sea absoluto; en 6 ejes era relativo y derivaba. La inclinacion de vuelco
+  sigue con la gravedad (X e Y), sin cambios en el detector.
+- La tarjeta SENSOR DE VUELCO muestra RUMBO DEL SENSOR junto a la temperatura
+  y a X/Y/Z.
+- Se mantiene el enlace al abrir Moto sin MONITOR ON y el corte al salir.
+
+Motivo: el usuario aclaro que con "eje Z" se referia a la informacion
+magnetica del sensor que da su rumbo.
+Prueba realizada: testDebugUnitTest (299 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO CPH2695 con el sensor real.
+Comprobado: con MONITOR OFF, TEMP 25,4 C y RUMBO 215 estables; en Sensores se
+ven X/Y/Z, 25,3 C y RUMBO DEL SENSOR 215 durante mas de 8 s sin bailar.
+APK generado: APK´s/Segu-Luky-2.01s.apk (SHA-256
+e1c3322f18ab849eb948bbc1542421bf7da653e2d8d597cbf33cd49c5d1f58fc).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.01s-mapping.txt.gz.
+Pendientes: comprobar el rumbo sobre la moto y ver si el motor desvia la
+brujula; si molesta, se puede volver a 6 ejes o dejar solo la temperatura.
+======================================================================
+V-2.02s (versionCode 89)
+======================================================================
+
+Fecha: 26/11/2026
+Version: 2.02s (versionCode 89)
+
+Cambio:
+- El rumbo del sensor ahora gira en el sentido de una brujula: a la derecha
+  sube y a la izquierda baja. El WT9011 entrega el angulo Z en sentido
+  antihorario, asi que se invierte el signo y se normaliza a 0-360 con
+  Wt9011Parser.headingFromYaw.
+- Prueba nueva headingIncreasesClockwise con 0/90/180/270 y los limites 1/359.
+- Sin cambios en inclinacion, temperatura, detector ni SOS.
+
+Motivo: el usuario observo que al girar a la derecha el valor disminuia y a la
+izquierda aumentaba, al contrario de un rumbo real.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO CPH2695 con el sensor real.
+Comprobado: la app arranca en Moto y muestra TEMP y RUMBO; el valor cambia al
+girar el sensor y la formula se valida con la prueba unitaria.
+APK generado: APK´s/Segu-Luky-2.02s.apk (SHA-256
+75af53d80687be5431c946f8351ab2086797d0e699889d7365fe4654418570dc).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.02s-mapping.txt.gz.
+Pendientes: confirmar en la moto que el rumbo sube al girar a la derecha y
+medir el desfase de montaje del sensor respecto al morro.
+======================================================================
+V-2.03s (versionCode 90)
+======================================================================
+
+Fecha: 27/11/2026
+Version: 2.03s (versionCode 90)
+
+Cambio:
+- Si el sensor guardado no responde tras dos intentos, la app deja de
+  reintentar, muestra SIN RESPUESTA y el texto "Este sensor no responde.
+  BUSCAR OTRO".
+- En ese estado aparecen BUSCAR OTRO, CORTAR y REINTENTAR EL MISMO SENSOR.
+  Al elegir otro sensor se guarda como nuevo ultimo y el contador vuelve a 0.
+- El aviso "Codigo 1" (SCAN_FAILED_ALREADY_STARTED) se trata como un escaneo
+  viejo: se cancela y se pide pulsar BUSCAR de nuevo, en vez de dar ERROR.
+- El contador de fallos se reinicia al conectar, al elegir otro sensor, al
+  arrancar el monitor y al cortar. Si el monitor estaba activo y se cae el
+  enlace, se sigue reintentando.
+
+Motivo: el usuario prefiere que la app no se quede en bucle con un sensor
+apagado y le ofrezca buscar otro.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO CPH2695 con el sensor apagado.
+Comprobado: tras dos timeouts GATT (147), la tarjeta muestra SIN RESPUESTA,
+"Este sensor no responde. BUSCAR OTRO", BUSCAR OTRO, CORTAR y REINTENTAR EL
+MISMO SENSOR; deja de reintentar.
+APK generado: APK´s/Segu-Luky-2.03s.apk (SHA-256
+4441038ba4db1ae0626154fc7ff71c6f5b18cb7296a1a8fef2190e118f16ee78).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.03s-mapping.txt.gz.
+Pendientes: probar que al elegir otro sensor se guarda y conecta, y que al
+encender el sensor guardado REINTENTAR EL MISMO SENSOR vuelve a enlazar.
+======================================================================
+V-2.04s (versionCode 91)
+======================================================================
+
+Fecha: 05/12/2026
+Version: 2.04s (versionCode 91)
+
+Cambio:
+- La barra del eje X pasa a una barra horizontal justo encima del boton SOS.
+  La flecha empieza en el centro y se mueve a izquierda o derecha con la
+  inclinacion. El eje X del sensor va invertido: se muestra con el signo
+  cambiado para que la flecha siga el lado real.
+- La barra del eje Y se queda a la derecha del SOS, con la flecha centrada y
+  movimiento arriba/abajo.
+- Ambas barras guardan y marcan el maximo y el minimo alcanzados desde la
+  ultima calibracion: el maximo arriba/derecha y el minimo abajo/izquierda,
+  con color verde/ambar/rojo segun la gravedad de cada extremo.
+- Se mantiene el relleno verde del progreso de 5 s: horizontal en X, vertical
+  en Y. Los extremos se reinician al calibrar, al arrancar el monitor y al
+  cortar.
+
+Motivo: el usuario quiere ver el eje X encima del SOS, con la flecha centrada
+y desplazamiento lateral correcto, y conservar el maximo y el minimo de ambos
+ejes.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO CPH2695 con el sensor WT50-L
+conectado. Comprobado el nuevo reparto: barra X encima del SOS y columna Y a la
+derecha, sin romper TEMP/MODO/RUMBO.
+APK generado: APK´s/Segu-Luky-2.04s.apk (SHA-256
+de4071a0deb9f31ee964b6cde619a8ce9daf7036bc080c133b21d6b913a3da01).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.04s-mapping.txt.gz.
+Pendientes: con MONITOR ON, inclinar el sensor a ambos lados y comprobar que
+la flecha X sigue el lado real, que la Y sube/baja y que las marcas de maximo y
+minimo quedan en los extremos alcanzados.
+======================================================================
+V-2.05s (versionCode 92)
+======================================================================
+
+Fecha: 05/12/2026
+Version: 2.05s (versionCode 92)
+
+Cambio:
+- La barra X ocupa el ancho disponible de la pantalla, encima del SOS, y sus
+  valores ("X -12") van a la derecha de la barra.
+- Los valores del eje Y ("Y 0") van justo debajo de los de X, en el extremo
+  superior derecho y encima de su barra.
+- La barra Y queda debajo del ultimo digito de su valor, alineada al borde
+  derecho, y con el mismo grosor que la X (18 dp).
+- Se elimina la fila de etiquetas separada de debajo del SOS; los valores
+  quedan junto a sus barras.
+- Se mantienen las flechas centradas, el signo X invertido, las marcas de
+  maximo/minimo y el relleno verde del progreso de 5 s.
+
+Motivo: el usuario quiere los valores de X a la derecha de su barra, que la
+barra X se ajuste al ancho de la pantalla, los valores de Y justo debajo de los
+de X y la barra Y bajo el ultimo digito, con el mismo grosor que la X.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO CPH2695. Comprobado el nuevo
+reparto: barra X de ancho completo con "X -1" a su derecha, "Y 0" justo debajo,
+barra Y alineada bajo el ultimo digito y con 18 dp de grosor; sin romper
+TEMP/MODO/RUMBO.
+APK generado: APK´s/Segu-Luky-2.05s.apk (SHA-256
+80fdaeaa927d755c4d67fc684377af8960e1de75ef3b4c035bde31c54c049bc0).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.05s-mapping.txt.gz.
+Pendientes: validar con MONITOR ON y el sensor inclinado que las flechas y los
+valores siguen el lado real y que los extremos se marcan bien.
+======================================================================
+V-2.06s (versionCode 93)
+======================================================================
+
+Fecha: 05/12/2026
+Version: 2.06s (versionCode 93)
+
+Cambio:
+- Las barras X e Y muestran una graduacion de color simetrica desde el centro:
+  verde de 0 a 10 grados, amarillo suave de 10 a 20, naranja de 20 a 40 y rojo
+  de 40 al umbral.
+- La flecha de cada eje y su etiqueta de valor usan el color de la zona actual.
+- Las marcas de maximo/minimo usan una linea neutra y un punto del color de su
+  zona.
+- La flecha y las marcas quedan fuera de la barra: en X la flecha va debajo y
+  las marcas encima; en Y, flecha y marcas a la izquierda.
+- El progreso de 5 s pasa a una linea blanca fina en la barra; el boton SOS
+  mantiene su propio progreso.
+- Se conservan el ancho completo de la X, la Y bajo el ultimo digito, el grosor
+  de 18 dp y las flechas centradas.
+
+Motivo: el usuario quiere ver en las barras una graduacion de color de verde a
+rojo segun la inclinacion, desde el centro hacia los extremos, con la flecha y
+las marcas fuera de la banda.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO CPH2695. Comprobado el degradado
+en las dos barras: rojo en los extremos, naranja, amarillo, verde en el centro;
+valores X -1 e Y 0 en verde y espacio exterior reservado para flecha y marcas.
+APK generado: APK´s/Segu-Luky-2.06s.apk (SHA-256
+cb117eecf98c42de0ea69947d677aa11c327f53eb12b1c48cddb3790698daede).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.06s-mapping.txt.gz.
+Pendientes: con MONITOR ON, inclinar el sensor y comprobar que la flecha y el
+valor cambian de color al entrar en amarillo, naranja y rojo, y que la flecha y
+las marcas se mueven fuera de la banda.
+======================================================================
+V-2.07s (versionCode 94)
+======================================================================
+
+Fecha: 05/12/2026
+Version: 2.07s (versionCode 94)
+
+Cambio:
+- Ajuste de la graduacion: verde de 0 a 10 grados, amarillo de 10 a 30, naranja
+  de 30 a 40 y rojo de 40 al umbral, en ambos ejes.
+- Las marcas de maximo/minimo del eje X pasan debajo de la barra, en el mismo
+  lado que la flecha. Las del eje Y siguen a la izquierda.
+- Se mantienen la flecha y las marcas fuera de la banda, el color de zona en la
+  flecha y los valores, y la linea blanca del progreso de 5 s.
+- Se conservan el ancho completo de la X, los valores X/Y apilados y la barra Y
+  bajo el ultimo digito con 18 dp.
+
+Motivo: el usuario quiere ampliar el amarillo de 10 a 30, el naranja de 30 a 40
+y las marcas de maximo/minimo del eje X debajo, junto a la flecha.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO CPH2695. Comprobado el nuevo
+reparto de colores en las dos barras y el espacio inferior de la X para flecha y
+marcas.
+APK generado: APK´s/Segu-Luky-2.07s.apk (SHA-256
+29c2f1fd7788588fad0112b0622145b1c8b39d92e5d06bc147265867f3c0b6f9).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.07s-mapping.txt.gz.
+Pendientes: con MONITOR ON, inclinar el sensor y comprobar que el amarillo llega
+hasta 30, el naranja hasta 40 y las marcas X se mueven debajo junto a la flecha.
+======================================================================
+V-2.08s (versionCode 95)
+======================================================================
+
+Fecha: 05/12/2026
+Version: 2.08s (versionCode 95)
+
+Cambio:
+- Las barras de los ejes X e Y, sus valores y el espacio reservado solo se
+  muestran si el WT9011 esta conectado y activado.
+- Sin sensor, el boton SOS queda solo y centrado; no se ve la escala de color.
+- Con el sensor enlazado vuelven la escala, los valores y las marcas; las
+  flechas y los extremos siguen apareciendo con el monitor activo y calibrado.
+- Se mantienen la graduacion de color, la flecha/marcas fuera de la banda y la
+  linea blanca del progreso de 5 s.
+
+Motivo: el usuario quiere que las barras de los ejes solo aparezcan cuando el
+sensor esta conectado.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; APK verificada. El OPPO no estaba conectado por ADB,
+asi que queda pendiente instalarla y comprobar en pantalla.
+APK generado: APK´s/Segu-Luky-2.08s.apk (SHA-256
+30e44716159265f03eb64b3e5d58a132220a48624c88103c1ec5f1814718901d).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.08s-mapping.txt.gz.
+Pendientes: instalar en el OPPO y comprobar que sin sensor desaparecen las
+barras y que al conectar vuelven con la escala y los valores.
+======================================================================
+V-2.20s (versionCode 107)
+======================================================================
+
+Fecha: 06/12/2026
+Version: 2.20s (versionCode 107)
+
+Cambio:
+- En el eje X, la flecha y las marcas de maximo/minimo pasan por encima de la
+  barra.
+- El valor X se desplaza un poco a la derecha para no solapar la barra de nivel
+  de audio.
+- La barra X queda a 1 dp del cuadro superior.
+- Se actualizan los textos de ayuda y las instrucciones.
+
+Motivo: el usuario pide subir las marcas de X y separar su valor del audio.
+Prueba realizada: testDebugUnitTest (301 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO FYIZHUUCMNEY9PRK y revisado en
+pantalla.
+APK generado: APK´s/Segu-Luky-2.20s.apk (SHA-256
+165e2dc8c92d1c9e95092ad1f96166db8b56c56d22fc804cfec5129de3ece836).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.20s-mapping.txt.gz.
+Pendientes: probar con el sensor inclinado en ruta.
+======================================================================
+V-2.19s (versionCode 106)
+======================================================================
+
+Fecha: 06/12/2026
+Version: 2.19s (versionCode 106)
+
+Cambio:
+- APK reducida de 5.709.879 a 5.21 MB: foto de credito en WebP (345 KB a
+  40 KB) y recursos solo en espanol (resources.arsc de 276 KB a 16 KB).
+- El sensor de gravedad solo se registra con CAIDA / ORIENTACION activado; si se
+  desactiva, se suelta el listener.
+- La gravedad se pide a 5 Hz (200 ms) en lugar de 50 Hz.
+- El estado de InterCOM se consulta cada 15 s (antes 5 s).
+
+Motivo: el usuario pide revisar tamano y consumo de bateria.
+Prueba realizada: testDebugUnitTest (301 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO FYIZHUUCMNEY9PRK y revisado.
+APK generado: APK´s/Segu-Luky-2.19s.apk (SHA-256
+32b8a4ff012e940cc64fc6f1590fde811192b16cfd97b431c6bc8cbef28023dd).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.19s-mapping.txt.gz.
+Pendientes: medir consumo en ruta y confirmar la gravedad con orientacion
+desactivada.
+======================================================================
+V-2.18s (versionCode 105)
+======================================================================
+
+Fecha: 06/12/2026
+Version: 2.18s (versionCode 105)
+
+Cambio:
+- Corregido el cierre de la app al parar MONITOR con el adaptador OBD en
+  reconexion. El hilo obd-link lanzaba InterruptedException desde el Thread.sleep
+  de la espera de 3 s y tumbaba el proceso.
+- La espera entre reintentos captura la interrupcion y el bucle comprueba que
+  sigue siendo el hilo actual, para no dejar dos workers al reiniciar.
+- Se anade una prueba de regresion de la espera interrumpida.
+- Se refuerza la captura de voz para que una interrupcion tampoco escape.
+
+Motivo: el usuario reporta que con SOS ON, al pulsar MONITOR a veces se cerraba
+la app.
+Prueba realizada: testDebugUnitTest (301 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO FYIZHUUCMNEY9PRK. Prueba de
+estres: 32 toggles de MONITOR con SOS ON y el adaptador OBD intentando conectar,
+sin ningun crash en el buffer.
+APK generado: APK´s/Segu-Luky-2.18s.apk (SHA-256
+361361b5e55f7c4d63d482082cb3d0ee805379a2b4b40b538ab001904005e2ba).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.18s-mapping.txt.gz.
+Pendientes: confirmar en ruta con el adaptador real conectado.
+======================================================================
+V-2.17s (versionCode 104)
+======================================================================
+
+Fecha: 06/12/2026
+Version: 2.17s (versionCode 104)
+
+Cambio:
+- La barra de nivel de audio y su valor en dB solo se muestran con MONITOR ON.
+- Con el monitor parado desaparecen; ya no queda una barra gris.
+- Al activar el monitor vuelven a aparecer a la izquierda del SOS.
+- Se actualizan los textos de ayuda y las instrucciones.
+
+Motivo: el usuario pide que la barra de audio solo aparezca con el monitor activo.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO FYIZHUUCMNEY9PRK. Comprobado en
+pantalla: con MONITOR OFF no aparece la barra; con MONITOR ON vuelve con su dB.
+APK generado: APK´s/Segu-Luky-2.17s.apk (SHA-256
+95deb1fd60a666bf07b382fa2a386e625f3f3439d298dad6498d7f59aff86516).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.17s-mapping.txt.gz.
+Pendientes: confirmar tambien en el Redmi.
+======================================================================
+V-2.16s (versionCode 103)
+======================================================================
+
+Fecha: 06/12/2026
+Version: 2.16s (versionCode 103)
+
+Cambio:
+- Los valores X e Y quedan a 2 dp de su barra, igual que el valor en dB respecto
+  a la barra de audio.
+- El valor Y se acerca a la tira de color de su barra.
+- El valor X se mantiene justo debajo de su barra, con 2 dp de hueco.
+- Se actualizan los textos de ayuda y las instrucciones.
+
+Motivo: el usuario pide igualar la separacion de los valores X e Y a la del
+valor de audio.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO FYIZHUUCMNEY9PRK y revisado en
+pantalla.
+APK generado: APK´s/Segu-Luky-2.16s.apk (SHA-256
+9736e2eb3244f1d5d87d1200a6506086adc4d0d29eb24bbb93fc15168ecb6feb).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.16s-mapping.txt.gz.
+Pendientes: probar con el sensor inclinado y calibrar en la moto.
+======================================================================
+V-2.15s (versionCode 102)
+======================================================================
+
+Fecha: 06/12/2026
+Version: 2.15s (versionCode 102)
+
+Cambio:
+- El valor del eje X queda debajo de su barra, fuera de ella, sin tapar la tira
+  de color.
+- La barra de nivel de audio arranca por debajo del valor X para no pisarlo, y
+  mantiene el valor en dB al pie a su derecha.
+- Se actualizan los textos de ayuda y las instrucciones.
+
+Motivo: el usuario detecta que el valor X se solapaba con su barra.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO FYIZHUUCMNEY9PRK y revisado en
+pantalla.
+APK generado: APK´s/Segu-Luky-2.15s.apk (SHA-256
+2bf2d13c0d39ceee1cac4bd09536ebc7b688a5575c0cba8d562a951d0582a690).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.15s-mapping.txt.gz.
+Pendientes: probar con el sensor inclinado y calibrar en la moto.
+======================================================================
+V-2.14s (versionCode 101)
+======================================================================
+
+Fecha: 06/12/2026
+Version: 2.14s (versionCode 101)
+
+Cambio:
+- El valor del eje X queda a ras bajo su barra, en el hueco de las marcas.
+- La barra de nivel de audio pasa a la izquierda del SOS, con solo el valor en
+  dB al pie, a su derecha.
+- Se retira la linea NIVEL DE AUDIO de la tarjeta superior; la barra sigue
+  activando o desactivando la voz al tocarla.
+- Se actualizan los textos de ayuda y las instrucciones.
+
+Motivo: el usuario pide pegar el valor X a su barra y mover el nivel de audio
+junto al SOS.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO FYIZHUUCMNEY9PRK y revisado en
+pantalla.
+APK generado: APK´s/Segu-Luky-2.14s.apk (SHA-256
+ca771602ddc29d16975d801f254d079b0351393c4c192e7d905611ee29990769).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.14s-mapping.txt.gz.
+Pendientes: probar con el sensor inclinado y calibrar en la moto.
+======================================================================
+V-2.13s (versionCode 100)
+======================================================================
+
+Fecha: 06/12/2026
+Version: 2.13s (versionCode 100)
+
+Cambio:
+- La barra Y sube hasta rosar la barra X por su derecha.
+- Se retira el texto MANTEN PULSADO 5 SEGUNDOS de debajo del SOS.
+- Se actualizan los textos de ayuda y las instrucciones.
+
+Motivo: el usuario pide alargar la barra Y hasta la X y quitar el texto.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO FYIZHUUCMNEY9PRK y revisado en
+pantalla.
+APK generado: APK´s/Segu-Luky-2.13s.apk (SHA-256
+bd40b62bab2ef51c1ea78bdd36900f1f1f655761e5c3532247bb83280cb03ed5).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.13s-mapping.txt.gz.
+Pendientes: probar con el sensor inclinado y calibrar en la moto.
+======================================================================
+V-2.12s (versionCode 99)
+======================================================================
+
+Fecha: 06/12/2026
+Version: 2.12s (versionCode 99)
+
+Cambio:
+- La barra Y queda pegada a la derecha de la barra X, en lugar de separada por
+  los valores.
+- El valor X queda a ras con su barra, en el borde izquierdo.
+- El boton SOS baja de 210 a 190 dp para no solapar el valor Y.
+- Se actualizan los textos de ayuda y las instrucciones.
+
+Motivo: el usuario pide encajar la barra Y con la X, el valor X a ras y evitar
+el solape del valor Y con el boton SOS.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO FYIZHUUCMNEY9PRK y revisado en
+pantalla.
+APK generado: APK´s/Segu-Luky-2.12s.apk (SHA-256
+75b7d2b533bbecfe46cb028d8a39bb6a5372efb805007cd7c443b47c50496f07).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.12s-mapping.txt.gz.
+Pendientes: probar con el sensor inclinado y calibrar en la moto.
+======================================================================
+V-2.11s (versionCode 98)
+======================================================================
+
+Fecha: 06/12/2026
+Version: 2.11s (versionCode 98)
+
+Cambio:
+- La barra X ocupa todo el ancho encima del SOS; su valor va debajo a la
+  izquierda.
+- El valor Y pasa al pie de la barra vertical, hacia la izquierda, en lugar de
+  estar apilado a la derecha de la barra X.
+- Se elimina la columna de valores a la derecha de la barra X.
+- Sin cambios en el detector, el SOS, el sensor WT9011 ni el enlace del coche.
+
+Motivo: el usuario pide que cada valor quede abajo a la izquierda de su barra.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el OPPO FYIZHUUCMNEY9PRK y revisado en
+pantalla: X bajo la barra a la izquierda e Y al pie de la vertical.
+APK generado: APK´s/Segu-Luky-2.11s.apk (SHA-256
+1bd83b7060bf2d8879f7e65728eaf8ad03c5c37ac5c0dd669881604f6450b2ac).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.11s-mapping.txt.gz.
+Pendientes: confirmar con el sensor inclinado en ruta.
+======================================================================
+V-2.10s (versionCode 97)
+======================================================================
+
+Fecha: 05/12/2026
+Version: 2.10s (versionCode 97)
+
+Cambio:
+- Se depura el historial de novedades y la documentacion interna.
+- Sin cambios en el detector, el SOS, el sensor WT9011 ni el enlace del coche.
+
+Motivo: dejar el historial y la documentacion sin referencias a funciones ya
+retiradas, a peticion del usuario.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease; instalado en el Redmi 2201117SY.
+APK generado: APK´s/Segu-Luky-2.10s.apk (SHA-256
+7e0e4cc46bd64eedaf0566bdffb06c5042e123951088f8a25e3fc4bd03ff6ccd).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.10s-mapping.txt.gz.
+Pendientes: instalar tambien en el OPPO cuando se reconecte.
+======================================================================
+V-2.09s (versionCode 96)
+======================================================================
+
+Fecha: 05/12/2026
+Version: 2.09s (versionCode 96)
+
+Cambio:
+- Limpieza de documentacion y ajustes internos.
+
+Motivo: limpieza interna.
+Prueba realizada: testDebugUnitTest (300 pruebas, 0 fallos), lintDebug (0
+errores), assembleRelease.
+APK generado: APK´s/Segu-Luky-2.09s.apk (SHA-256
+9f1e4f831bc44514d86570365b28320959515c665841eb7d56e1b140b76294c9).
+Mapping archivado: APK´s/mapping/Segu-Luky-2.09s-mapping.txt.gz.
+======================================================================
+FORMATO PARA FUTURAS ENTRADAS
+======================================================================
+
+Fecha:
+Version:
+Cambio:
+Motivo:
+Prueba realizada:
+Resultado:
+APK generado:
+Pendientes:

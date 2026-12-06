@@ -1,0 +1,25 @@
+SHA-256 DE LAS APK ARCHIVADAS - Segu-Luky
+==========================================
+
+Se conservan la version actual y las dos anteriores. Las versiones retiradas
+del arbol, con sus hashes, estan en HISTORICO-RETIRADO.txt; sus APKs siguen en
+el historial de git.
+
+Comprobar un archivo descargado:
+  Windows: certutil -hashfile "Segu-Luky-<version>.apk" SHA256
+  Linux/macOS: sha256sum Segu-Luky-<version>.apk
+  Android: cualquier app de hashes, o Acerca de > VERIFICAR INSTALACION
+
+Un SHA-256 distinto significa que el archivo no es el publicado.
+
+165e2dc8c92d1c9e95092ad1f96166db8b56c56d22fc804cfec5129de3ece836  Segu-Luky-2.20s.apk  (5213016 bytes)
+361361b5e55f7c4d63d482082cb3d0ee805379a2b4b40b538ab001904005e2ba  Segu-Luky-2.18s.apk  (5709879 bytes)
+32b8a4ff012e940cc64fc6f1590fde811192b16cfd97b431c6bc8cbef28023dd  Segu-Luky-2.19s.apk  (5212952 bytes)
+Detalle de permisos, destinos de red y por que avisa Play Protect:
+  docs/SEGURIDAD.md
+
+Firma de todas las versiones (misma clave desde la 1.44s):
+  Sujeto:    CN=Segu-Luky, OU=Personal, O=Segu-Luky, C=ES
+  Certificado SHA-256:
+    E0:E5:A8:FD:9B:42:EC:DA:38:22:B3:B1:BC:05:AD:D7:CA:02:DC:B3:DE:B8:77:1B:AF:8F:64:08:CF:E2:10:9E
+  Comprobar la firma: apksigner verify --print-certs <apk>

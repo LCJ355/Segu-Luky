@@ -1,0 +1,703 @@
+SEGU-LUKY V-2.20s - INSTRUCCIONES DE INSTALACION Y USO
+======================================================
+App de seguridad para moto: detecta un posible accidente y avisa a tus
+contactos (SMS, WhatsApp, Telegram y llamadas). Coexiste con InterCOM-Luky
+(com.intercom.lukymoto) y puede lanzar su aviso de voz al grupo.
+
+ESTE APK HACE COSAS REALES: llama, envia mensajes y abre WhatsApp. Antes de
+poner S O S en ON revisa los contactos. Para probar sensores,
+desactivala: la cuenta atras se ejecuta sin avisar a nadie.
+
+--------------------------------------------------------------------------
+NOVEDADES 2.20s
+--------------------------------------------------------------------------
+- En el eje X, flecha y marcas de maximo/minimo por encima de la barra.
+- El valor X se desplaza a la derecha para no solapar la barra de audio.
+- La barra X queda a 1 dp del cuadro superior.
+--------------------------------------------------------------------------
+NOVEDADES 2.19s
+--------------------------------------------------------------------------
+- APK mas pequena: de 5,71 a 5,21 MB.
+- Foto de credito en WebP y recursos solo en espanol.
+- Sensor de gravedad solo con CAIDA / ORIENTACION activado (menos bateria).
+- Estado de InterCOM consultado cada 15 s.
+--------------------------------------------------------------------------
+NOVEDADES 2.18s
+--------------------------------------------------------------------------
+- Arreglado el cierre de la app al parar MONITOR con el adaptador OBD en
+  reconexion (interrupcion del hilo obd-link).
+--------------------------------------------------------------------------
+NOVEDADES 2.17s
+--------------------------------------------------------------------------
+- La barra de nivel de audio solo aparece con MONITOR ON; parado no deja una
+  barra gris.
+--------------------------------------------------------------------------
+NOVEDADES 2.16s
+--------------------------------------------------------------------------
+- Los valores X e Y quedan a 2 dp de su barra, igual que el valor de audio.
+--------------------------------------------------------------------------
+NOVEDADES 2.15s
+--------------------------------------------------------------------------
+- El valor X queda debajo de su barra, fuera de ella, sin solaparla.
+- La barra de audio arranca por debajo del valor X.
+--------------------------------------------------------------------------
+NOVEDADES 2.14s
+--------------------------------------------------------------------------
+- El valor X va a ras bajo su barra.
+- La barra de nivel de audio pasa a la izquierda del SOS, con el valor en dB
+  al pie a su derecha.
+--------------------------------------------------------------------------
+NOVEDADES 2.13s
+--------------------------------------------------------------------------
+- La barra Y sube hasta tocar la barra X.
+- Se retira el texto MANTEN PULSADO 5 SEGUNDOS.
+--------------------------------------------------------------------------
+NOVEDADES 2.12s
+--------------------------------------------------------------------------
+- La barra Y queda pegada a la derecha de la barra X.
+- El valor X queda a ras con su barra.
+- El boton SOS se reduce para no solapar el valor Y.
+--------------------------------------------------------------------------
+NOVEDADES 2.11s
+--------------------------------------------------------------------------
+- La barra X ocupa todo el ancho y su valor va debajo a la izquierda.
+- El valor Y va al pie de la barra vertical, hacia la izquierda.
+--------------------------------------------------------------------------
+NOVEDADES 2.10s
+--------------------------------------------------------------------------
+- Historial de novedades y documentacion revisados.
+- Sin cambios en el detector, el SOS, el sensor WT9011 ni el enlace del coche.
+--------------------------------------------------------------------------
+NOVEDADES 2.09s
+--------------------------------------------------------------------------
+- Limpieza de documentacion y ajustes internos.
+--------------------------------------------------------------------------
+NOVEDADES 2.08s
+--------------------------------------------------------------------------
+- Las barras de los ejes X e Y, sus valores y el espacio reservado solo se
+  muestran si el sensor WT9011 esta conectado y activado.
+- Sin sensor, el boton SOS queda solo y centrado, sin escala de color.
+- Al conectar el sensor vuelven la escala, los valores y las marcas; las
+  flechas y los extremos siguen apareciendo con el monitor activo.
+--------------------------------------------------------------------------
+NOVEDADES 2.07s
+--------------------------------------------------------------------------
+- Ajuste de la graduacion: verde de 0 a 10 grados, amarillo de 10 a 30,
+  naranja de 30 a 40 y rojo de 40 al umbral, en ambos ejes.
+- Las marcas de maximo/minimo del eje X pasan debajo de la barra, en el mismo
+  lado que la flecha. Las del eje Y siguen a la izquierda.
+- Se mantienen la flecha y las marcas fuera de la banda, el color de zona en la
+  flecha y los valores, y la linea blanca del progreso de 5 s.
+--------------------------------------------------------------------------
+NOVEDADES 2.06s
+--------------------------------------------------------------------------
+- Las barras X e Y llevan una graduacion de color desde el centro: verde de 0
+  a 10 grados, amarillo suave de 10 a 20, naranja de 20 a 40 y rojo de 40 al
+  umbral.
+- La flecha y el valor de cada eje toman el color de la zona actual.
+- Las marcas de maximo/minimo usan una linea neutra y un punto del color de su
+  zona.
+- La flecha y las marcas quedan fuera de la barra: en X la flecha va debajo y
+  las marcas encima; en Y, flecha y marcas a la izquierda.
+- El progreso de 5 s pasa a una linea blanca fina en la barra; el boton SOS
+  mantiene su propio progreso.
+--------------------------------------------------------------------------
+NOVEDADES 2.05s
+--------------------------------------------------------------------------
+- La barra X ocupa el ancho de la pantalla, encima del SOS, y sus valores
+  ("X -12") quedan a la derecha de la barra.
+- Los valores del eje Y ("Y 0") quedan justo debajo de los de X, en el extremo
+  superior derecho y encima de su barra.
+- La barra Y queda debajo del ultimo digito de su valor, alineada al borde
+  derecho, y con el mismo grosor que la X (18 dp).
+- Se elimina la fila de etiquetas separada de debajo del SOS.
+- Se mantienen las flechas centradas, el signo X invertido, las marcas de
+  maximo/minimo y el relleno verde del progreso de 5 s.
+--------------------------------------------------------------------------
+NOVEDADES 2.04s
+--------------------------------------------------------------------------
+- La barra del eje X ahora esta justo encima del boton SOS: la flecha empieza
+  en el centro y se mueve a la izquierda o a la derecha con la inclinacion. El
+  eje X va invertido para que la flecha siga el lado real.
+- La barra del eje Y sigue a la derecha del SOS, con la flecha centrada y
+  movimiento arriba/abajo.
+- Las dos barras marcan con una linea tenue el maximo y el minimo alcanzados
+  desde la ultima calibracion: maximo arriba/derecha y minimo abajo/izquierda.
+  La marca cambia de verde a ambar o rojo segun la gravedad de cada extremo.
+- Se mantiene el relleno verde del progreso de 5 segundos.
+--------------------------------------------------------------------------
+NOVEDADES 2.03s
+--------------------------------------------------------------------------
+- Si el sensor guardado no responde tras dos intentos, la app deja de
+  reintentar, muestra SIN RESPUESTA y el mensaje "Este sensor no responde.
+  BUSCAR OTRO".
+- En ese estado aparecen BUSCAR OTRO, CORTAR y REINTENTAR EL MISMO SENSOR.
+  Al elegir otro sensor se guarda como nuevo ultimo.
+- El aviso "Codigo 1" de Bluetooth se trata como un escaneo ya activo: se
+  cancela y se pide pulsar BUSCAR de nuevo.
+--------------------------------------------------------------------------
+NOVEDADES 2.02s
+--------------------------------------------------------------------------
+- El rumbo del sensor ahora gira como una brujula: al girar a la derecha sube
+  y a la izquierda baja. Antes iba al reves porque el sensor entrega el angulo
+  Z en sentido antihorario.
+- Solo cambia la representacion del rumbo; inclinacion, temperatura, detector
+  y SOS siguen igual. Incluye una prueba nueva del sentido de giro.
+--------------------------------------------------------------------------
+NOVEDADES 2.01s
+--------------------------------------------------------------------------
+- A la derecha de - M O D O - vuelve RUMBO, pero ahora es el rumbo magnetico
+  del propio sensor WT9011 (angulo Z en 9 ejes), no el del movil ni la
+  aceleracion Z.
+- El sensor se configura con magnetometro para que el angulo Z sea absoluto.
+  La inclinacion de vuelco sigue con la gravedad (X e Y), sin cambios.
+- La tarjeta SENSOR DE VUELCO muestra RUMBO DEL SENSOR junto a la temperatura.
+- El magnetometro puede desviarse cerca del motor; es informativo y no entra
+  en el SOS.
+--------------------------------------------------------------------------
+NOVEDADES 2.00s
+--------------------------------------------------------------------------
+- En MODO Moto el sensor WT9011 se enlaza al abrir la pantalla principal,
+  aunque el monitor este parado: asi se comprueba la conexion y se ve la
+  temperatura sin arrancar la vigilancia. Al salir de la app o pasar a
+  Coche/Bolsillo se suelta; si el monitor vigila, el enlace se mantiene.
+- A la derecha de - M O D O - ahora aparece el EJE Z del sensor en g (+1.00 g
+  con la moto vertical). Sustituye al rumbo magnetico del movil.
+- La tarjeta SENSOR DE VUELCO (WT9011) muestra X, Y y Z junto a la temperatura
+  interna, con el monitor parado.
+- La temperatura sigue por BLE (registro 0x40) y las tramas 0x61 a 50 Hz.
+--------------------------------------------------------------------------
+NOVEDADES 1.99s
+--------------------------------------------------------------------------
+- En MODO Moto, a la izquierda del boton - M O D O - aparece TEMP con la
+  temperatura interna del sensor WT9011 en texto grande. Se pide por BLE al
+  registro 0x40 (FF AA 27 40 00); el USB del BT50 es solo carga.
+- A la derecha aparece RUMBO, el rumbo magnetico del movil. Es informativo y
+  no interviene en el detector ni en el SOS. Si no hay brujula muestra --.
+- TEMP y RUMBO solo aparecen en MOTO; Coche y Bolsillo no cambian.
+- La temperatura es la del modulo, no la ambiente; cerca del motor subira.
+--------------------------------------------------------------------------
+NOVEDADES 1.98s
+--------------------------------------------------------------------------
+- El sensor de vuelco WT9011DCL-BT50 solo esta activo con TIPO DE VEHICULO en
+  MOTO. En MOVIL y COCHE su tarjeta desaparece y el enlace BLE se corta.
+- Al arrancar el monitor solo se conecta en MOTO; cambiar a otro perfil con el
+  monitor parado desconecta el sensor al momento.
+- En Android 14+ el servicio solo declara el tipo connectedDevice en MOTO.
+- El punto 4 de Como usar y la seccion 4 de este documento lo explican.
+--------------------------------------------------------------------------
+NOVEDADES 1.97s
+--------------------------------------------------------------------------
+- Nuevo sensor externo WT9011DCL-BT50 por BLE, pensado para el chasis o el
+  asiento de la moto. Se anuncia como WT901BLE67. La app calcula la inclinacion
+  con los ejes X e Y; el rumbo (Z) no interviene.
+- Condicion de SOS propia y NO excluyente: si la inclinacion supera el umbral
+  durante 5 s seguidos, abre la misma cuenta atras y usa todos los canales
+  configurados. No sustituye a CAIDA / ORIENTACION, ni a los golpes del movil,
+  ni a la voz, ni al SOS manual.
+- Umbral ajustable entre 50 y 60 grados, con 55 por defecto. Verde hasta 15
+  grados antes del umbral, amarillo en esos 15 y rojo al alcanzarlo.
+- Las dos barras del SOS muestran la inclinacion: la X va encima, a todo el
+  ancho, con su valor debajo a la izquierda; la Y sube pegada a la derecha de la
+  X hasta tocarla, con su valor al pie hacia la izquierda.
+- La barra de nivel de audio solo aparece con MONITOR ON, a la izquierda del
+  SOS; el valor en dB aparece al pie, a su derecha. Al tocar la barra se activa
+  o desactiva la voz de emergencia.
+- Calibracion con la moto vertical y quieta (3 s) y boton CALIBRAR. Si la moto
+  esta en la pata de cabra o a mas de 10 grados, la calibracion automatica
+  espera; CALIBRAR permite confirmar un montaje con algo de pendiente.
+- Un vuelco durante un SOS o un envio en curso se ignora para no duplicar
+  llamadas ni mensajes.
+- Configuracion del sensor a 6 ejes, 50 Hz y aceleracion + giro + angulo, con
+  130 ms entre ordenes. Se reconecta solo si se cae el enlace.
+- Historial dentro de la app con la entrada 1.97s.
+--------------------------------------------------------------------------
+NOVEDADES 1.96s
+--------------------------------------------------------------------------
+- Si el SOS sale sin situacion GPS (tunel, parking, GPS recien encendido), el
+aviso lleva el texto de siempre pero sin mapa. Ahora la app sigue buscando
+la posicion durante 15 minutos y, cuando la consigue, reenvia sola el enlace
+de Maps por SMS y por el bot de Telegram.
+- Si el SOS ya llevaba mapa, solo reenvia cuando el motorista se ha movido de
+verdad (50 m) y ha pasado al menos un minuto. Maximo cinco reenvios, y se
+cancela al cancelar el SOS o al detener el monitor.
+- WhatsApp y el enlace t.me necesitan abrir la app y desbloquear el telefono,
+asi que no se relanzan solos: el aviso con la ubicacion nueva queda en la
+notificacion para enviarlo con un toque, una sola vez por aviso.
+- Historial dentro de la app con la entrada 1.96s.
+--------------------------------------------------------------------------
+NOVEDADES 1.95s
+--------------------------------------------------------------------------
+- Arreglo grave del detector: si el telefono mataba la app en mitad de la
+  cuenta atras, el detector se quedaba dormido para siempre. Seguia diciendo
+  "monitor activo", pero no habria avisado de ningun golpe. Ahora se despierta
+  solo al arrancar el monitor.
+- Un veredicto viejo de impacto ya no puede pisar al de un golpe nuevo.
+- Historial dentro de la app con la entrada 1.95s.
+--------------------------------------------------------------------------
+NOVEDADES 1.94s
+--------------------------------------------------------------------------
+- Telegram ya no pide copiar numeros de chat a mano: cada contacto tiene el
+  boton BUSCAR CHATS, que pregunta al bot quien le ha escrito y rellena el
+  numero al tocar el chat.
+- ENVIAR PRUEBA manda el mensaje de prueba a todos los contactos con bot, no
+  solo al primero, y dice cual fallo y por que.
+- Instrucciones nuevas dentro de la app (menu i > Como usar, pasos 7 y 8) y en
+  la seccion 7 de este documento.
+- Historial dentro de la app al dia: se anaden las versiones 1.83s a 1.93s.
+
+--------------------------------------------------------------------------
+NOVEDADES 1.93s
+--------------------------------------------------------------------------
+- Sensores en modo oscuro: filas con fondo y texto legibles.
+- La fila SENSOR separa etiqueta y valor; muestra 0.00 g / 2.5 g sin cortes.
+- En horizontal, Informacion ya no queda bajo los botones del telefono.
+- La barra de Sensores/Configuracion respeta los laterales seguros.
+
+--------------------------------------------------------------------------
+NOVEDADES 1.92s
+--------------------------------------------------------------------------
+- Configuracion y sensores quedan separados entre si y mas cerca del titulo.
+- El titulo sigue centrado con la version debajo; Informacion a la derecha.
+- Iconos con area tactil de 48 dp y circulo visible de 38 dp.
+
+--------------------------------------------------------------------------
+NOVEDADES 1.91s
+--------------------------------------------------------------------------
+- Barra superior: el titulo Segu-Luky queda centrado y la version debajo.
+- Informacion pasa al extremo derecho; engranaje y sensores a la izquierda.
+- En pantallas estrechas se ajusta el tamano para no recortar ni solapar.
+- Verificado en el OPPO CPH2695.
+
+--------------------------------------------------------------------------
+NOVEDADES 1.90s
+--------------------------------------------------------------------------
+- En modo Coche aparecen dos cuadros de velocidad junto al selector MODO:
+  GPS a la izquierda y OBD2 a la derecha.
+- Los tres quedan en la misma linea, ajustados al ancho de la pantalla.
+- Sin velocidad muestran -- km/h; OBD2 solo usa datos frescos del adaptador.
+- En Bolsillo y Moto el selector sigue centrado, sin cuadros laterales.
+
+--------------------------------------------------------------------------
+NOVEDADES 1.89s
+--------------------------------------------------------------------------
+- El tema se cambia tocando el titulo Segu-Luky en la barra superior.
+- Ya no se entra a Configuracion para cambiar claro/oscuro.
+- La version sigue visible al lado del titulo y el cambio se guarda.
+
+--------------------------------------------------------------------------
+NOVEDADES 1.88s
+--------------------------------------------------------------------------
+- Nuevo ajuste TEMA VISUAL en Configuracion: modo claro (actual) o modo oscuro.
+- El modo oscuro reduce el brillo de fondo y tarjetas; en pantallas AMOLED
+  tambien ayuda a consumir menos bateria.
+- La eleccion se guarda y se mantiene al cerrar o reiniciar la app.
+- Se adaptan barras del sistema, tarjeta de estado, nivel de audio y SOS.
+
+--------------------------------------------------------------------------
+NOVEDADES 1.87s
+--------------------------------------------------------------------------
+- Ahorro de bateria: a mas de 15 km/h se permite el muestreo alto; por debajo
+  o sin velocidad se limita a 50 Hz, sin apagar la deteccion.
+- Histeresis 15/10 km/h con 5 s de permanencia.
+
+--------------------------------------------------------------------------
+NOVEDADES 1.86s
+--------------------------------------------------------------------------
+- Compartir enlaza automaticamente con la ultima release publicada.
+- MODO conserva Bolsillo / Moto / Coche al pasar a MONITOR OFF.
+
+--------------------------------------------------------------------------
+NOVEDADES 1.85s
+--------------------------------------------------------------------------
+- Boton - M O D O - bajo el SOS: Bolsillo / Moto / Coche.
+- El nivel de audio se activa al iniciar MONITOR y sigue siendo seleccionable.
+- Circulo naranja = disponible; punto verde = activo.
+- Eliminadas la linea VEHICULO y la linea MOVIMIENTO DEL MOVIL.
+
+--------------------------------------------------------------------------
+NOVEDADES 1.84s
+--------------------------------------------------------------------------
+- Barra superior centrada: iconos, nombre y version forman un solo bloque.
+- Sensores mas limpio: SENSORES centrado y sin la seccion de grabacion opcional.
+- COCHE puede confirmar vuelcos con CAIDA / ORIENTACION, activada por defecto.
+- Elegir el soporte Bolsillo activa CAIDA / ORIENTACION; los demas no la cambian.
+
+--------------------------------------------------------------------------
+NOVEDADES 1.83s
+--------------------------------------------------------------------------
+- Telegram: los avisos del bot ya no se descartan al cerrar el protocolo; se
+  reintentan hasta entregarlos o agotar la ventana.
+- GPS: si se desactiva el GPS, se mantienen las actualizaciones de red para
+  conservar velocidad y ultima posicion cuando sea posible.
+- Limpieza interna sin cambios de interfaz ni de umbrales.
+
+--------------------------------------------------------------------------
+NOVEDADES 1.70s
+--------------------------------------------------------------------------
+- SOPORTE DEL MOVIL en Configuracion > Sensores: el aprendizaje se guarda por
+  soporte. Elige bolsillo, manillar, deposito, mochila o personalizado antes de
+  iniciar el monitor.
+- Calibracion mas util: graba a 20-100 Hz segun la velocidad y guarda soporte,
+  velocidad, magnitud y jerk en el CSV.
+- Jerk incremental: solo refuerza un golpe cerca del umbral desde 20 km/h; por
+  debajo no se considera y nunca dispara por si solo.
+
+--------------------------------------------------------------------------
+1) QUE ARCHIVO INSTALAR
+--------------------------------------------------------------------------
+En esta carpeta hay una APK por version. Instala siempre la ultima:
+    Segu-Luky-2.20s.apk        <- version actual
+La 2.18s y la 2.19s se conservan como historico. Las anteriores siguen en los
+tags de git y en el historial; sus hashes estan en HISTORICO-RETIRADO.txt.
+
+Requiere Android 10 (API 29) o superior. Paquete: com.intercom.segluky.
+Firma propia: se puede instalar junto a InterCOM-Luky sin conflicto.
+
+--------------------------------------------------------------------------
+2) INSTALACION
+--------------------------------------------------------------------------
+1. Copia la APK al telefono (cable, Telegram, Drive, correo...).
+2. Abrela desde el explorador de archivos del telefono.
+3. Si Android lo pide, permite "Instalar apps desconocidas" para esa app
+   concreta (Ajustes > Aplicaciones > Acceso especial).
+4. Acepta la instalacion y abre Segu-Luky.
+
+Nota: si tenias una version anterior, basta con instalar encima; contactos y
+ajustes se conservan. No hace falta desinstalar.
+
+--------------------------------------------------------------------------
+2b) SI PLAY PROTECT DICE QUE "PUEDE SER DA\u00D1INA"
+--------------------------------------------------------------------------
+Es normal y no significa que se haya encontrado un virus. Play Protect avisa
+de cualquier APK que no venga de Google Play y que combine permisos de riesgo
+alto: enviar SMS, marcar llamadas, grabar audio y un servicio de accesibilidad
+que pulsa Enviar en WhatsApp. Esta app los necesita para avisar en una
+emergencia; el aviso es una advertencia por el conjunto, no una deteccion.
+
+- Para instalarla: "Instalar de todos modos" (esta tras "Mas detalles").
+- No hace falta desactivar Play Protect en el movil.
+- El aviso vuelve a salir en cada version nueva, porque el archivo cambia.
+
+Como comprobar que es la app oficial y no una copia modificada:
+1. En el movil: Acerca de > VERIFICAR INSTALACION. Sale la huella de firma;
+   debe coincidir con la de docs/SEGURIDAD.md del repositorio.
+2. En el PC, con la APK descargada:
+     certutil -hashfile "Segu-Luky-<version>.apk" SHA256
+   y compara con APK\u00B4s/SHA256SUMS.txt.
+La huella de firma (E0:E5:A8:FD:...:E2:10:9E) es la misma desde la primera
+version publicada: si cambia, no instales ese archivo.
+El detalle de permisos, destinos de red y datos guardados esta en
+docs/SEGURIDAD.md.
+
+--------------------------------------------------------------------------
+3) PRIMERA PUESTA EN MARCHA (RECOMENDADO EN ESTE ORDEN)
+--------------------------------------------------------------------------
+1. Abre la app y pulsa el ENGRANAJE (arriba a la izquierda).
+2. S O S ON/OFF (pantalla principal): dejalo en S O S OFF hasta haber probado todo.
+3. CONTACTOS SOS > ANADIR CONTACTO:
+   - Nombre y numero.
+   - Marca que avisos quieres para ese contacto: llamada, WhatsApp,
+     Telegram (segun lo que tengas preparado).
+   - Repite para cada contacto. El orden es el de la lista: 1o, luego 2o si
+     no responde en 1 minuto, luego 3o.
+4. PERMISOS DEL SISTEMA:
+   - ALARMAS EXACTAS: autorizalas (si no, Android puede retrasar el final del
+     SOS y el paso al siguiente contacto).
+   - Llamadas y SMS: se piden al activar los avisos correspondientes.
+   - Ubicacion: concede PRECISA. Sin GPS la app sigue detectando golpes, pero
+     no puede enviar el mapa.
+   - Notificaciones: necesarias para el monitor en segundo plano.
+   - Microfono: solo si quieres NIVEL DE AUDIO o VOZ AYUDA / SOCORRO. No se
+     graba ni se guarda sonido: solo se mide el nivel y se buscan las palabras.
+     Con el permiso dado, el monitor declara el servicio de microfono y sigue
+     escuchando con la pantalla apagada (Android 14 o superior).
+   - Accesibilidad: solo para el envio automatico de WhatsApp.
+5. SENSORES:
+   - CAIDA / ORIENTACION: activalo (MODO MOTO) para que un golpe aislado no
+     dispare el SOS.
+   - SENSIBILIDAD A LOS GOLPES: empieza en 3.5 g. La app se ajusta sola a tu
+     movil (ver 3b); el deslizador es el punto de partida, no el numero final.
+   - ADAPT.: dejalo en AUTO. Tambien puedes fijarlo a 1, 2 o 3 minutos.
+6. INTERCOM-LUKY (opcional, ver punto 6).
+
+--------------------------------------------------------------------------
+3b) AJUSTAR LA SENSIBILIDAD CON EL PICO DEL VIAJE
+--------------------------------------------------------------------------
+El deslizador, la ventana ADAPT. y el diagnostico estan en CONFIGURACION >
+SENSORES. En la pantalla principal solo quedan la etiqueta con el valor y la
+informacion T. PROMEDIO: AUTO 1 2 3, con lo activo en verde (en AUTO se marcan
+AUTO y el numero de minutos que se aplica; cuando AUTO cambia de ventana ese
+numero destella tres veces).
+
+La app mide el ruido y el traqueteo de TU movil y calcula un umbral efectivo
+(el que de verdad se aplica). Por eso debajo del deslizador veras:
+
+   PICO 2,8 g      pico de aceleracion del viaje (o del ultimo viaje)
+   EFECT 3,9 g     umbral que se esta aplicando (puede no ser tu ajuste)
+   SUG 3,5 g       sensibilidad recomendada: pico x 1,2, en pasos de 0,5 g
+
+- Con el monitor en marcha esos datos solo informan: para cambiarlos, deten el
+  monitor.
+- Si aparece USAR, aplicalo con un toque: ajusta el deslizador al sugerido.
+- Regla practica: el ajuste debe quedar POR ENCIMA del pico normal del viaje y
+  POR DEBAJO de un golpe de verdad (6-8 g). El 3,5 g por defecto esta pensado
+  para eso; en un movil ruidoso el efectivo subira solo.
+
+PRUEBA DE GOLPE (15 segundos, sin avisar a nadie)
+1. Deten el monitor.
+2. Entra en Configuracion > Sensores y pulsa PROBAR GOLPE; sacude el movil
+   como pedirias ayuda.
+3. Al terminar te dice si habria disparado ("pico 4,2 g / umbral 3,9 g") o si
+   no llegaria, con el ajuste recomendado.
+4. No graba archivos, no inicia la cuenta atras y no envia nada.
+
+ADAPT. o T. PROMEDIO (ventana de aprendizaje)
+Se elige en Configuracion > Sensores; en la pantalla principal solo se ve cual
+esta activa. Opciones:
+- AUTO: empieza en 2 minutos y se acorta a 1 si el camino cambia mucho, o se
+  alarga a 3 si lleva rato estable.
+- 1 / 2 / 3 MIN: valor fijo elegido por ti.
+- Cuanto mas uses la app, mas afinado queda el perfil del movil (a partir de 5
+  minutos de uso). En Configuracion > Sensores > DIAGNOSTICO puedes ver lo aprendido.
+  Para cambiar de soporte usa SOPORTE DEL MOVIL: cada montaje conserva su propio
+  aprendizaje. REINICIAR APRENDIZAJE borra solo el soporte actual.
+
+--------------------------------------------------------------------------
+3c) DONDE ESTA CADA AJUSTE (CONFIGURACION)
+--------------------------------------------------------------------------
+El engranaje abre CONFIGURACION con cuatro bloques. Cada uno muestra un
+resumen de su estado (por ejemplo "4 ACTIVOS" o "FALTAN 2") antes de entrar.
+
+  SENSORES
+    - TIPO DE VEHICULO: MOVIL, COCHE o MOTO. Cada uno tiene sus controles y
+      guarda sus propios ajustes (nivel, ADAPT., voz y caida). Se cambia con el
+      monitor parado.
+      MOVIL: todo lo de siempre.
+      COCHE: nivel recomendado 4,5 g, caida/orientacion para vuelcos, y la tarjeta
+      ENLACE CON EL COCHE: adaptador ELM327 por Bluetooth con velocidad, RPM,
+      acelerador, refrigerante, tension y codigos. Solo lectura.
+      MOTO: MODO MOTO y voz activados, mas la tarjeta del sensor WT9011.
+    - SOPORTE DEL MOVIL: bolsillo, manillar, deposito, mochila o personalizado.
+      El aprendizaje se guarda por separado para cada soporte. Elegir Bolsillo
+      activa CAIDA / ORIENTACION; los demas soportes no la cambian.
+    - SENSIBILIDAD A LOS GOLPES (titulo de la tarjeta); dentro, la linea
+      NIVEL DE GOLPE: deslizador 0,5-7 g, escala 0..7, PICO / EFECTIVO /
+      SUGERIDO y PRUEBA DE GOLPE.
+    - ADAPT. (T. PROMEDIO): AUTO o 1/2/3 minutos; con AUTO se anota debajo
+      que ventana se aplica (por ejemplo 'AUTO aplica 2 min ahora').
+    - CAIDA / ORIENTACION (MODO MOTO).
+    - VOZ AYUDA / SOCORRO.
+    - DIAGNOSTICO: ficha del movil, REINICIAR APRENDIZAJE y grabacion
+      CSV/ZIP opcional.
+    En la pantalla principal solo se muestra T. PROMEDIO: en AUTO se marcan AUTO y
+    el numero que se aplica (y destella cuando AUTO cambia de ventana);
+    cambiarla se hace aqui.
+
+  CONTACTOS SOS
+    - Lista de contactos, en el orden de llamada.
+    - ANADIR / EDITAR / BORRAR contacto.
+    - COMO SE ENVIA LA UBICACION.
+
+  CANALES DE SALIDA SOS
+    El interruptor general S O S ON/OFF esta en la pantalla principal.
+    - ENVIO AUTO MENSAJES (WhatsApp y enlace de Telegram) con sus dos permisos.
+    - TELEGRAM SOS (clave del bot, BUSCAR CHATS y prueba).
+    - SMS SOS AUTOMATICO.
+    - INTERCOM-LUKY (aviso de voz al grupo).
+
+  PERMISOS SISTEMA
+    - ALARMAS EXACTAS.
+    - ACCESIBILIDAD (solo para el envio automatico de WhatsApp).
+    - Estado de notificaciones, ubicacion, microfono, llamadas y SMS, con
+      acceso a los ajustes de la app.
+
+VOLVER (arriba) o el boton atras del movil devuelven al indice de
+Configuracion; VOLVER otra vez vuelve a la pantalla principal.
+
+--------------------------------------------------------------------------
+4) USO DIARIO
+--------------------------------------------------------------------------
+- MONITOR ON/OFF (arriba): un toque lo enciende o lo apaga. Verde = ON
+  (vigilando), naranja = OFF (detenido). Solo se ve el estado actual.
+- S O S ON/OFF (a su lado): permite o bloquea TODOS los avisos. Verde = los
+  avisos saldran; rojo = no se llamara ni se enviara nada (util para probar).
+- La sensibilidad, la escala 0..7, la ventana ADAPT., el pico del viaje y
+  PRUEBA DE GOLPE estan en Configuracion > Sensores. En esta pantalla quedan la
+  etiqueta con el valor y la informacion T. PROMEDIO.
+- Con el monitor en marcha es un servicio en primer plano: sigue funcionando
+  con la pantalla apagada y el movil bloqueado. Aparece una notificacion fija;
+  no la cierres.
+- Arriba veras la fila de estado: GOLPE, INCLIN., GPS, VELOC., INTERCOM.
+- Boton S O S: mantenlo pulsado 5 segundos. Una linea blanca fina marca el
+  progreso; al completarse arranca la cuenta atras.
+- Sensor de vuelco WT9011DCL-BT50: SOLO esta activo con TIPO DE VEHICULO en
+  MOTO. Se configura en Configuracion > Sensores. Pulsa BUSCAR, elige el sensor
+  que se anuncia como WT901BLE67 y CONECTAR. Con
+  la moto VERTICAL y quieta aprende la referencia (boton CALIBRAR); si esta en
+  la pata de cabra espera a enderezarla. El umbral es ajustable entre 50 y 60
+  grados (55 por defecto) y la condicion exige 5 s seguidos.
+- Las dos barras del SOS muestran la inclinacion del sensor: la X va encima, a
+  todo el ancho, con su valor debajo a la izquierda; la Y sube pegada a la
+  derecha de la X hasta tocarla, con su valor al pie hacia la izquierda. Verde =
+  correcto; amarillo = faltan 15 grados o menos; rojo = umbral alcanzado. El
+  progreso de los 5 s se marca con una linea blanca fina.
+- La barra de nivel de audio solo aparece con MONITOR ON, a la izquierda del
+  SOS; el valor en dB aparece al pie, a su derecha. Al tocar la barra se activa
+  o desactiva la voz de emergencia.
+- En MODO Moto, junto al boton - M O D O -, la pantalla principal muestra TEMP
+  a la izquierda (temperatura interna del sensor) y RUMBO a la derecha (rumbo
+  magnetico del propio sensor, angulo Z en 9 ejes). El sensor se enlaza al
+  abrir la pantalla, sin necesidad de arrancar el monitor, para comprobar la
+  conexion.
+- El sensor externo es una condicion independiente: no sustituye a CAIDA /
+  ORIENTACION, ni a los golpes del movil, ni a la voz, ni al SOS manual.
+- Movil en el bolsillo: activa la proteccion de pantalla si el telefono lo
+  permite; no hace falta desbloquear para que el SOS salga.
+
+QUE DISPARA UN SOS
+- Golpe fuerte + movil inclinado 55 grados o mas durante 4 s (MODO MOTO).
+- Golpe fuerte a 20 km/h o mas con el movil quieto y sin inclinarse (caida con
+  el telefono en el bolsillo): se vigila la inmovilidad durante 5 min.
+- Sacudida: dos picos fuertes separados por un valle, de 250 ms o mas y dentro
+  de 1,2 s (el rebote de un solo golpe no cuenta).
+- Sensor externo WT9011DCL-BT50, solo en MODO MOTO: inclinacion X/Y igual o
+  mayor que el umbral (50-60 grados; 55 por defecto) durante 5 s seguidos, si
+  esta conectado y calibrado. No necesita que el movil haya detectado un golpe.
+- Boton S O S mantenido 5 s.
+- Decir AYUDA o SOCORRO (si VOZ AYUDA / SOCORRO esta activado).
+
+CUENTA ATRAS DE 30 s
+- Pita y se puede cancelar con CANCELAR SOS.
+- Al terminar, con S O S en ON: SMS, WhatsApp/Telegram y
+  llamadas en orden a los contactos, con enlace de Google Maps de la ultima
+  posicion valida (menos de 5 minutos).
+
+--------------------------------------------------------------------------
+5) COMO PROBAR SIN AVISAR A NADIE
+--------------------------------------------------------------------------
+1. En la pantalla principal, pulsa S O S ON/OFF hasta que quede en S O S OFF (rojo).
+2. Vuelve a la pantalla principal e INICIAR MONITOR.
+3. Da golpes suaves al movil o manten el boton S O S 5 s.
+4. Si tienes el sensor WT9011DCL-BT50 conectado y calibrado, inclinalo hasta
+   pasar el umbral (55 grados por defecto) y mantenlo 5 s. Las flechas y las
+   etiquetas X/Y pasan a amarillo y rojo; la cuenta atras se abre igual.
+5. Veras el candidato, la cuenta atras y los pitidos, pero no se llamara ni
+   se enviara nada.
+6. Cuando termines, vuelve a poner S O S en ON.
+
+--------------------------------------------------------------------------
+6) INTERCOM-LUKY (AVISO DE VOZ AL GRUPO)
+--------------------------------------------------------------------------
+La tarjeta INTERCOM-LUKY esta en Configuracion > Canales de salida SOS.
+Semaforo de tres estados:
+
+  GRIS     InterCOM-Luky no esta instalado.
+           El aviso de voz no suena en ningun sitio.
+
+  NARANJA  Instalado, pero el intercom esta apagado.
+           El aviso de voz no suena en ningun sitio. Enciende INTERCOM
+           WiFi/Datos dentro de InterCOM-Luky.
+
+  VERDE    Instalado y encendido. El aviso suena en el casco de los
+           motoristas del grupo (datos) o del INTERCOM WiFi, y tambien en
+           este movil.
+
+Al completarse la cuenta atras del SOS, Segu-Luky pide a InterCOM-Luky que
+avise por voz: "Posible accidente de motorista".
+
+Botones de la tarjeta:
+  ACTUALIZAR     vuelve a leer el estado (util tras encender InterCOM).
+  ABRIR          abre InterCOM-Luky.
+  PROBAR AVISO   lanza el aviso ahora y dice a quien ha llegado.
+
+--------------------------------------------------------------------------
+7) TELEGRAM SOS (EL AVISO QUE SALE SOLO)
+--------------------------------------------------------------------------
+El bot de Telegram no necesita pantalla encendida ni Accesibilidad: manda el
+aviso aunque el movil este bloqueado. Prepara esto una sola vez.
+
+  PASO 1. Crea el bot.
+    Abre Telegram, busca @BotFather y envia /newbot. Elige un nombre visible y
+    un usuario que termine en "bot". BotFather te devuelve una clave larga con
+    esta forma: 123456789:AAAA...
+
+  PASO 2. Guarda la clave en la app.
+    Engranaje > TELEGRAM SOS > Clave del bot, pegala y pulsa GUARDAR. La tarjeta
+    contesta "Clave guardada" y el estado pasa a BOT LISTO.
+
+  PASO 3. Que cada contacto escriba al bot.
+    Cada contacto abre el chat del bot en Telegram y le envia /start (o INICIAR)
+    una vez. Telegram no deja que un bot escriba primero: si nadie le escribe,
+    el bot no puede avisarle.
+
+  PASO 4. Pulsa BUSCAR CHATS.
+    Configuracion > CONTACTOS SOS > abre el contacto > activa ENVIAR TELEGRAM >
+    pulsa BUSCAR CHATS. La app pregunta al bot quien le ha escrito y ensena la
+    lista con el nombre de cada chat.
+
+  PASO 5. Toca el chat de ese contacto.
+    El numero de chat se rellena solo (los grupos empiezan por -). Despues pulsa
+    GUARDAR. Repite los pasos 4 y 5 con cada contacto.
+
+  PASO 6. Pulsa ENVIAR PRUEBA.
+    Manda un mensaje de prueba a todos los contactos con bot y dice cuantos lo
+    recibieron; si alguno falla, indica cual y por que.
+
+Lo que conviene saber:
+- Si BUSCAR CHATS dice que el bot no ha recibido mensajes, todavia nadie ha
+  escrito al bot: repite el paso 3 y vuelve a buscar.
+- Los grupos aparecen en la lista solo si has anadido el bot al grupo.
+- El numero de chat no cambia nunca: se pone una vez y sirve para siempre.
+- Si dejas el numero vacio, el contacto usa su enlace de Telegram (eso si
+  necesita Accesibilidad y ENVIO AUTO MENSAJES).
+- Si cambias la clave del bot, los numeros de chat siguen valiendo, pero hay que
+  repetir los pasos 3 a 6 para comprobar la entrega.
+- Si un contacto bloquea el bot, ese aviso fallara siempre: la tarjeta lo dice
+  en ENVIAR PRUEBA.
+
+--------------------------------------------------------------------------
+8) MENU DE INFORMACION (ICONO i)
+--------------------------------------------------------------------------
+- Buscar actualizacion: comprueba la ultima version publicada en GitHub.
+- Como usar: estas mismas instrucciones, siempre actualizadas.
+- Privacidad: que se guarda y que se envia.
+- Historial: cambios de las versiones.
+- Sugerencias: fallos o mejoras.
+- Compartir: enlace de la app.
+- Creditos: idea original y autor.
+
+--------------------------------------------------------------------------
+9) PROBLEMAS HABITUALES
+--------------------------------------------------------------------------
+- "No llega el aviso": revisa que S O S este en ON, que haya contactos con el
+  aviso marcado y los permisos de llamadas/SMS.
+- "El mapa no sale": sin posicion valida en los ultimos 5 minutos el mensaje
+  se envia sin enlace. Sal al exterior y espera el FIX.
+- "El monitor se para": quita la optimizacion de bateria para Segu-Luky
+  (Ajustes > Bateria > Sin restricciones).
+- "WhatsApp no se envia solo": falta activar el servicio de Accesibilidad de
+  Segu-Luky, o el telefono tiene PIN y pide desbloqueo. Telegram con bot no
+  necesita accesibilidad. Si cancelas ese desbloqueo, el chat no se abre: queda
+  una notificacion "mensaje SOS pendiente" para enviarlo cuando quieras.
+- "INTERCOM en naranja": enciende INTERCOM WiFi/Datos en InterCOM-Luky y
+  pulsa ACTUALIZAR.
+- "Buscar actualizacion no encuentra nada": comprueba que hay conexion; si
+  hay una version nueva, el aviso lleva a la release de GitHub.
+- "BUSCAR CHATS no ensena ningun chat": nadie ha escrito al bot todavia. Que
+  cada contacto le envie /start y vuelve a pulsar BUSCAR CHATS.
+- "BUSCAR CHATS dice que la clave no vale": vuelve a copiar la clave entera de
+  BotFather (incluye los numeros, dos puntos y el resto) y pulsa GUARDAR.
+- "BUSCAR CHATS dice que el bot tiene un webhook": ese bot esta conectado a otro
+  programa. Crea un bot nuevo con /newbot y repite los pasos 1 a 6.
+
+--------------------------------------------------------------------------
+10) AVISO
+--------------------------------------------------------------------------
+Segu-Luky es un proyecto personal en pruebas. No sustituye a un dispositivo
+homologado de emergencia (eCall) ni a los servicios de emergencia. Comprueba
+contactos, GPS, bateria y permisos antes de circular. La app no envia datos a
+ningun servidor propio: solo usa la red para Telegram (si lo configuras) y
+para comprobar actualizaciones en GitHub.
+
+Version: V-2.20s (versionCode 107) - paquete com.intercom.segluky.
