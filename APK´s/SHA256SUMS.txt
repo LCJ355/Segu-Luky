@@ -1,7 +1,7 @@
 SHA-256 DE LAS APK ARCHIVADAS - Segu-Luky
 ==========================================
 
-Se conservan la version actual y las dos anteriores. Las versiones retiradas
+Se conserva la version actual y las anteriores disponibles. Las versiones retiradas
 del arbol, con sus hashes, estan en HISTORICO-RETIRADO.txt; sus APKs siguen en
 el historial de git.
 
@@ -12,6 +12,7 @@ Comprobar un archivo descargado:
 
 Un SHA-256 distinto significa que el archivo no es el publicado.
 
+97bb409608895a99197495d4eec4272bac47f044ffa7d136c0709f7ca2309c7f  Segu-Luky-2.23s.apk  (5297228 bytes)
 165e2dc8c92d1c9e95092ad1f96166db8b56c56d22fc804cfec5129de3ece836  Segu-Luky-2.20s.apk  (5213016 bytes)
 361361b5e55f7c4d63d482082cb3d0ee805379a2b4b40b538ab001904005e2ba  Segu-Luky-2.18s.apk  (5709879 bytes)
 32b8a4ff012e940cc64fc6f1590fde811192b16cfd97b431c6bc8cbef28023dd  Segu-Luky-2.19s.apk  (5212952 bytes)
