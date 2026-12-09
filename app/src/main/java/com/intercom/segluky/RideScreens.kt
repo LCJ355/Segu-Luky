@@ -3,14 +3,21 @@ package com.intercom.segluky
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,9 +48,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -62,6 +76,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
 
 private val RidePanel = Color(0xFF12100E)
 private val RidePanelLine = Color(0xFF2A2420)
@@ -71,12 +88,11 @@ private val RideDim = Color(0xFF756D64)
 private val RideOrange = Color(0xFFFF7A1A)
 private val RideOrangeSoft = Color(0xFFFFB067)
 private val RideBlue = Color(0xFF4FC3F7)
-private val RideCellBase = Color(0xFF2A2118)
-private val RideCellEmpty = Color(0xFF1A1714)
 
 /**
- * Boton pequeno encima de TEMP. Solo se compone cuando el WT9011 esta conectado
- * y calibrado en MOTO; abre el historial y muestra si hay una grabacion activa.
+ * Boton del perfil de inclinacion, a todo el ancho debajo de la fila
+ * TEMP / MODO / RUMBO. Solo se compone cuando el WT9011 esta conectado y
+ * calibrado en MOTO; abre el historial y muestra si hay una grabacion activa.
  */
 @Composable
 internal fun RideEntryButton(onClick: () -> Unit) {
@@ -99,19 +115,23 @@ internal fun RideEntryButton(onClick: () -> Unit) {
     } else {
         recording.elapsedMs
     }
-    val label = if (active) "GRABANDO · ${formatClock(elapsed)}" else "RECORRIDO"
+    val label = if (active) {
+        "GRABANDO · ${formatClock(elapsed)}"
+    } else {
+        "PERFIL INCLINACIÓN DEL RECORRIDO"
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(28.dp)
+            .height(36.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(container)
             .clickable(onClick = onClick)
             .semantics {
                 contentDescription = if (active) {
-                    "Recorrido en curso; abrir recorridos"
+                    "Perfil inclinómetro del recorrido en curso; abrir"
                 } else {
-                    "Abrir recorridos"
+                    "Abrir perfil inclinómetro del recorrido"
                 }
                 role = Role.Button
             },
@@ -120,10 +140,11 @@ internal fun RideEntryButton(onClick: () -> Unit) {
         Text(
             text = label,
             color = content,
-            fontSize = 9.sp,
-            lineHeight = 10.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 0.55.sp,
+            fontSize = 11.sp,
+            lineHeight = 13.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = if (active) 0.4.sp else 0.2.sp,
+            textAlign = TextAlign.Center,
             maxLines = 1
         )
     }
@@ -677,7 +698,7 @@ private fun RideDetailScreen(
                 )
             }
         }
-        item { RideHeatmapCard(summary) }
+        item { RideTimeChartCard(summary) }
         item { RideBalanceCard(summary) }
         item { RideExtraStats(summary) }
         item {
@@ -774,13 +795,35 @@ private fun RideMetricCard(
 }
 
 /**
- * Mapa de calor A: velocidad en horizontal, inclinacion en vertical y tiempo
- * como color. Panel oscuro fijo para que el instrumento se lea igual con tema
- * claro u oscuro.
+ * Grafica temporal del recorrido:
+ * - eje horizontal: tiempo;
+ * - eje vertical: 0 en el centro, valores negativos (izquierda) arriba y
+ *   positivos (derecha) abajo;
+ * - puntos grises: velocidad, con su propia escala a la derecha.
+ * - pellizco para zoom y arrastre para mover la ventana temporal.
  */
 @Composable
-private fun RideHeatmapCard(summary: RideSummary) {
-    val maxSeconds = summary.heatmap.maxOrNull() ?: 0f
+private fun TiltLegend(label: String, color: Color) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Box(
+            Modifier
+                .width(7.dp)
+                .height(7.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(color)
+        )
+        Text(label, color = RideMuted, fontSize = 7.5.sp)
+    }
+}
+
+@Composable
+private fun RideTimeChartCard(summary: RideSummary) {
+    val points = summary.chart
+    var viewStartMs by remember(summary.id) { mutableLongStateOf(0L) }
+    var viewSpanMs by remember(summary.id) { mutableLongStateOf(0L) }
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = RidePanel,
@@ -788,9 +831,9 @@ private fun RideHeatmapCard(summary: RideSummary) {
         modifier = Modifier
             .fillMaxWidth()
             .semantics {
-                contentDescription = "Mapa de calor de inclinación por velocidad. " +
-                    "Máxima inclinación a la derecha ${formatLean(summary.maxLeanRightDeg)}, " +
-                    "a la izquierda ${formatLean(summary.maxLeanLeftDeg)}."
+                contentDescription = "Grafica de inclinacion y velocidad. Tiempo en horizontal; " +
+                    "inclinacion con cero en el centro, izquierda arriba y derecha abajo; " +
+                    "puntos grises de velocidad."
             }
     ) {
         Column(
@@ -803,116 +846,347 @@ private fun RideHeatmapCard(summary: RideSummary) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "PERFIL VELOCIDAD / INCLINACIÓN",
+                    "INCLINACIÓN Y VELOCIDAD",
                     color = RideInk,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.9.sp
                 )
-                Text(
-                    "tiempo",
-                    color = RideMuted,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Text("tiempo", color = RideMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
             Text(
-                "Tiempo en cada zona · solo movimiento",
+                "0° en el centro · escala ±30° · izquierda arriba · derecha abajo · " +
+                    "puntos = velocidad",
                 color = RideMuted,
                 fontSize = 9.sp
             )
-            if (summary.movingTimeMs <= 0L) {
+            if (points.size < 2) {
                 Text(
-                    "Sin datos de velocidad. Comprueba el GPS y vuelve a grabar.",
+                    "Sin datos de evolución en este recorrido.",
                     color = RideOrangeSoft,
                     fontSize = 10.sp
                 )
-            }
-            HeatmapGrid(summary.heatmap, maxSeconds)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("menos", color = RideDim, fontSize = 8.sp)
-                Box(
-                    modifier = Modifier
-                        .width(70.dp)
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(Brush.horizontalGradient(listOf(RideCellBase, RideOrange)))
+            } else {
+                val totalMs = maxOf(summary.durationMs, points.last().elapsedMs, 1L)
+                val leanLimit = 30f
+                val maxSpeedValue = points.mapNotNull { it.speedKmh }.maxOrNull() ?: 0f
+                val speedLimit = max(
+                    60f,
+                    ceil(maxSpeedValue / 20f) * 20f
+                ).coerceAtMost(160f)
+                val spanMs = if (viewSpanMs <= 0L) {
+                    totalMs
+                } else {
+                    viewSpanMs.coerceIn(1L, totalMs)
+                }
+                val startMs = viewStartMs.coerceIn(
+                    0L,
+                    (totalMs - spanMs).coerceAtLeast(0L)
                 )
-                Text("más tiempo", color = RideDim, fontSize = 8.sp)
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeatmapGrid(heatmap: List<Float>, maxSeconds: Float) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.width(30.dp)) {
-            for (row in RideHeatmap.LEAN_BINS - 1 downTo 0) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(22.dp),
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-                    if (row == 5 || row == 3 || row == 1 || row == 0) {
-                        Text(
-                            RideHeatmap.leanLabel(row),
-                            color = RideMuted,
-                            fontSize = 8.sp,
-                            textAlign = TextAlign.End
-                        )
+                LaunchedEffect(summary.id, totalMs) {
+                    if (viewSpanMs <= 0L || viewSpanMs > totalMs) {
+                        viewStartMs = 0L
+                        viewSpanMs = totalMs
                     }
                 }
-            }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            for (row in RideHeatmap.LEAN_BINS - 1 downTo 0) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    for (column in 0 until RideHeatmap.SPEED_BINS) {
-                        val index = row * RideHeatmap.SPEED_BINS + column
-                        val seconds = heatmap.getOrElse(index) { 0f }
-                        val intensity = if (maxSeconds <= 0f) 0f
-                        else (seconds / maxSeconds).coerceIn(0f, 1f)
-                        val color = if (seconds <= 0f) RideCellEmpty else {
-                            lerp(RideCellBase, RideOrange, 0.10f + 0.90f * intensity)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(22.dp)
-                                .padding(1.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Pellizca y arrastra con los dedos",
+                        color = RideDim,
+                        fontSize = 8.sp
+                    )
+                    if (spanMs < totalMs) {
+                        TextButton(
+                            onClick = {
+                                viewStartMs = 0L
+                                viewSpanMs = totalMs
+                            },
+                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)
                         ) {
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(color)
+                            Text(
+                                "VER TODO",
+                                color = RideOrangeSoft,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
                 }
-            }
-            Row(modifier = Modifier.fillMaxWidth()) {
-                for (column in 0 until RideHeatmap.SPEED_BINS) {
-                    Text(
-                        RideHeatmap.speedLabel(column),
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(170.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.width(58.dp).fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Text(
+                            "-${leanLimit.toInt()}° IZQ.",
+                            color = TiltZoneRed,
+                            fontSize = 8.sp,
+                            lineHeight = 10.sp,
+                            maxLines = 1
+                        )
+                        Text("0°", color = RideMuted, fontSize = 8.sp)
+                        Text(
+                            "+${leanLimit.toInt()}° DER.",
+                            color = TiltZoneRed,
+                            fontSize = 8.sp,
+                            lineHeight = 10.sp,
+                            maxLines = 1
+                        )
+                    }
+                    Canvas(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(horizontal = 2.dp)
+                            .pointerInput(summary.id, totalMs) {
+                                fun currentSpan(): Long =
+                                    if (viewSpanMs <= 0L) totalMs else viewSpanMs
+
+                                fun minimumSpan(): Float =
+                                    max(10_000L, totalMs / 20)
+                                        .coerceAtMost(totalMs)
+                                        .toFloat()
+
+                                fun applyPan(dx: Float) {
+                                    val span = currentSpan()
+                                    val maxStart = (totalMs - span).coerceAtLeast(0L)
+                                    val delta = (-dx / size.width.coerceAtLeast(1).toFloat()) * span
+                                    viewStartMs = (viewStartMs + delta).toLong()
+                                        .coerceIn(0L, maxStart)
+                                }
+
+                                fun applyZoomPan(
+                                    centroidX: Float,
+                                    panX: Float,
+                                    zoomChange: Float
+                                ) {
+                                    val width = size.width.coerceAtLeast(1).toFloat()
+                                    val span = currentSpan()
+                                    val newSpan = (span / zoomChange)
+                                        .coerceIn(minimumSpan(), totalMs.toFloat())
+                                    val focal = (centroidX / width).coerceIn(0f, 1f)
+                                    val focalTime = viewStartMs.toFloat() + focal * span
+                                    val newStart = focalTime - focal * newSpan -
+                                        (panX / width) * newSpan
+                                    viewStartMs = newStart.toLong().coerceIn(
+                                        0L,
+                                        (totalMs - newSpan.toLong()).coerceAtLeast(0L)
+                                    )
+                                    viewSpanMs = newSpan.toLong()
+                                }
+
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false)
+                                    var mode = 0 // 0 sin decidir, 1 horizontal, 2 vertical, 3 zoom
+                                    var accumulatedX = 0f
+                                    var accumulatedY = 0f
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val pressed = event.changes.count { it.pressed }
+                                        if (pressed == 0) {
+                                            break
+                                        }
+                                        if (pressed >= 2) {
+                                            mode = 3
+                                            val zoomChange = event.calculateZoom()
+                                            val panChange = event.calculatePan()
+                                            val centroid = event.calculateCentroid(
+                                                useCurrent = true
+                                            )
+                                            applyZoomPan(
+                                                centroidX = centroid.x,
+                                                panX = panChange.x,
+                                                zoomChange = zoomChange
+                                            )
+                                            event.changes.forEach { it.consume() }
+                                            continue
+                                        }
+                                        val change = event.changes
+                                            .firstOrNull { it.pressed } ?: break
+                                        if (mode == 3) {
+                                            // Tras un pellizco, el dedo que queda no
+                                            // debe provocar un salto de la ventana.
+                                            change.consume()
+                                            continue
+                                        }
+                                        val delta = change.positionChange()
+                                        if (mode == 0) {
+                                            accumulatedX += delta.x
+                                            accumulatedY += delta.y
+                                            if (abs(accumulatedX) > viewConfiguration.touchSlop ||
+                                                abs(accumulatedY) > viewConfiguration.touchSlop
+                                            ) {
+                                                mode = if (abs(accumulatedX) > abs(accumulatedY)) {
+                                                    1
+                                                } else {
+                                                    2
+                                                }
+                                            } else {
+                                                continue
+                                            }
+                                        }
+                                        if (mode == 1) {
+                                            applyPan(delta.x)
+                                            change.consume()
+                                        }
+                                        // mode == 2: no consumir; el LazyColumn
+                                        // sigue haciendo el scroll vertical.
+                                    }
+                                }
+                            }
+                    ) {
+                        val pad = 4.dp.toPx()
+                        val left = pad
+                        val right = size.width - pad
+                        val top = pad
+                        val bottom = size.height - pad
+                        val center = (top + bottom) / 2f
+                        val plotW = right - left
+                        val plotH = bottom - top
+
+                        fun xFor(elapsedMs: Long): Float {
+                            val fraction = (elapsedMs - startMs).toDouble() /
+                                spanMs.toDouble()
+                            return left + fraction.toFloat() * plotW
+                        }
+
+                        fun yLean(lean: Float): Float =
+                            center + (lean / leanLimit) * (plotH / 2f)
+
+                        fun ySpeed(speed: Float): Float {
+                            val fraction = (speed / speedLimit).coerceIn(0f, 1f)
+                            return bottom - fraction * plotH
+                        }
+
+                        drawLine(
+                            color = RideMuted.copy(alpha = 0.55f),
+                            start = Offset(left, center),
+                            end = Offset(right, center),
+                            strokeWidth = 1.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
+                        )
+
+                        val leanPath = Path()
+                        points.forEachIndexed { index, point ->
+                            val x = xFor(point.elapsedMs)
+                            val y = yLean(point.leanDeg)
+                            if (index == 0) leanPath.moveTo(x, y) else leanPath.lineTo(x, y)
+                        }
+                        fun drawLeanBand(
+                            bandTop: Float,
+                            bandBottom: Float,
+                            color: Color
+                        ) {
+                            val topClip = bandTop.coerceIn(top, bottom)
+                            val bottomClip = bandBottom.coerceIn(top, bottom)
+                            if (bottomClip <= topClip) return
+                            clipRect(
+                                left = left,
+                                top = topClip,
+                                right = right,
+                                bottom = bottomClip
+                            ) {
+                                drawPath(
+                                    path = leanPath,
+                                    color = color,
+                                    style = Stroke(
+                                        width = 2.dp.toPx(),
+                                        cap = StrokeCap.Round
+                                    )
+                                )
+                            }
+                        }
+                        val yMinus25 = yLean(-25f)
+                        val yMinus20 = yLean(-20f)
+                        val yMinus15 = yLean(-15f)
+                        val yPlus15 = yLean(15f)
+                        val yPlus20 = yLean(20f)
+                        val yPlus25 = yLean(25f)
+                        drawLeanBand(top, yMinus25, TiltZoneRed)
+                        drawLeanBand(yMinus25, yMinus20, TiltZoneOrange)
+                        drawLeanBand(yMinus20, yMinus15, TiltZoneYellow)
+                        drawLeanBand(yMinus15, center, StrongGreen)
+                        drawLeanBand(center, yPlus15, StrongGreen)
+                        drawLeanBand(yPlus15, yPlus20, TiltZoneYellow)
+                        drawLeanBand(yPlus20, yPlus25, TiltZoneOrange)
+                        drawLeanBand(yPlus25, bottom, TiltZoneRed)
+
+                        points.forEach { point ->
+                            val speed = point.speedKmh ?: return@forEach
+                            val x = xFor(point.elapsedMs)
+                            val y = ySpeed(speed)
+                            if (x in left..right && y in top..bottom) {
+                                drawCircle(
+                                    color = Color(0xFFE0D8CC),
+                                    radius = 1.6.dp.toPx(),
+                                    center = Offset(x, y),
+                                    alpha = 0.85f
+                                )
+                            }
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.width(34.dp).fillMaxHeight(),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("${speedLimit.toInt()}", color = RideMuted, fontSize = 8.sp)
+                        Text("km/h", color = RideDim, fontSize = 7.sp)
+                        Text("0", color = RideMuted, fontSize = 8.sp)
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.width(58.dp))
+                    Row(
                         modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        for (index in 0..4) {
+                            Text(
+                                formatChartTime(startMs + spanMs * index / 4, spanMs),
+                                color = RideMuted,
+                                fontSize = 8.sp
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(34.dp))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "IZQ. arriba · DER. abajo",
                         color = RideMuted,
+                        fontSize = 8.sp
+                    )
+                    Text(
+                        "VELOCIDAD · PUNTOS",
+                        color = Color(0xFFE0D8CC),
                         fontSize = 8.sp,
-                        textAlign = TextAlign.Center
+                        fontWeight = FontWeight.Bold
                     )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TiltLegend("0-15", StrongGreen)
+                    TiltLegend("15-20", TiltZoneYellow)
+                    TiltLegend("20-25", TiltZoneOrange)
+                    TiltLegend("25-30", TiltZoneRed)
+                }
             }
-            Text(
-                "km/h",
-                modifier = Modifier.fillMaxWidth(),
-                color = RideDim,
-                fontSize = 8.sp,
-                textAlign = TextAlign.End
-            )
         }
     }
 }
@@ -1034,6 +1308,17 @@ private fun RideStatRow(label: String, value: String) {
             fontSize = 11.sp
         )
         Text(value, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+private fun formatChartTime(ms: Long, totalMs: Long): String {
+    val clamped = ms.coerceAtLeast(0L)
+    if (clamped == 0L) return "0"
+    return if (totalMs < 10 * 60_000L) {
+        val seconds = clamped / 1_000L
+        String.format(Locale.US, "%d:%02d", seconds / 60L, seconds % 60L)
+    } else {
+        "${clamped / 60_000L} min"
     }
 }
 

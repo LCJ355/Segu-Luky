@@ -55,6 +55,24 @@ Solo entra el tiempo en movimiento (velocidad >= 3 km/h). Las paradas, los
 semaforos y la pata de cabra no ensucian el perfil. La grafica no inventa datos
 durante un hueco del sensor: el hueco se cuenta aparte.
 
+## Grafica temporal
+
+Debajo del mapa de calor, el detalle incluye una grafica del recorrido:
+
+- Horizontal: tiempo.
+- Vertical: inclinacion, con escala fija de **±30°**. El **0 queda en el centro**;
+  hacia arriba van los valores negativos (izquierda) y hacia abajo los positivos
+  (derecha).
+- La inclinacion usa la misma escala de color que las barras de la pantalla
+  principal: verde 0-15°, amarillo 15-20°, naranja 20-25° y rojo 25-30°.
+- Puntos grises: velocidad, con su escala a la derecha en km/h.
+
+El eje de tiempo crece con el recorrido. Con dos dedos se hace zoom y
+arrastrando se mueve la zona visible; `VER TODO` vuelve a la ruta completa.
+
+La serie se guarda en el JSON resumido con una muestra cada 5 segundos. Los
+recorridos antiguos sin serie muestran "Sin datos de evolucion".
+
 ## Borrar recorridos
 
 - En el detalle: `BORRAR RECORRIDO` pide confirmacion y elimina el CSV y el JSON
@@ -71,4 +89,4 @@ durante un hueco del sensor: el hueco se cuenta aparte.
 - La calibracion define el 0. Si se mueve el sensor, hay que recalibrar.
 - La velocidad en MOTO viene del GPS; en un tunel o sin cobertura puede faltar.
 - No sustituye a la conduccion atenta. El analisis se hace con la moto parada.
-- No cambia el umbral de vuelco de 55 grados ni el camino del SOS.
+- No cambia el umbral de vuelco (35-50 grados; 50 por defecto) ni el camino del SOS.

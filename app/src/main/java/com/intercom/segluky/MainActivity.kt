@@ -562,80 +562,79 @@ class MainActivity : ComponentActivity() {
                     val headingAccent = if (isDark) Color(0xFF4FC3F7) else Color(0xFF0277BD)
                     val sensorReady = quickMode == QuickMode.MOTO && wt9011.functional
                     val rideRecording by RideRecorder.state.collectAsStateWithLifecycle()
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.Top
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        if (quickMode == QuickMode.COCHE) {
-                            SpeedSourceCard(
-                                label = "GPS",
-                                speedKmh = snapshot.speedKmh,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (quickMode == QuickMode.MOTO) {
-                            val temperature = wt9011.tempC
-                            MotoInfoCard(
-                                label = "TEMP",
-                                value = temperature?.let {
-                                    String.format(Locale.US, "%.1f", it)
-                                } ?: "--",
-                                unit = "°C",
-                                accent = tempAccent,
-                                available = temperature != null,
-                                description = temperature?.let {
-                                    "Temperatura del sensor " +
-                                        "${String.format(Locale.US, "%.1f", it)} grados"
-                                } ?: "Sensor de temperatura sin dato",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            if (quickMode == QuickMode.COCHE) {
+                                SpeedSourceCard(
+                                    label = "GPS",
+                                    speedKmh = snapshot.speedKmh,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (quickMode == QuickMode.MOTO) {
+                                val temperature = wt9011.tempC
+                                MotoInfoCard(
+                                    label = "TEMP",
+                                    value = temperature?.let {
+                                        String.format(Locale.US, "%.1f", it)
+                                    } ?: "--",
+                                    unit = "°C",
+                                    accent = tempAccent,
+                                    available = temperature != null,
+                                    description = temperature?.let {
+                                        "Temperatura del sensor " +
+                                            "${String.format(Locale.US, "%.1f", it)} grados"
+                                    } ?: "Sensor de temperatura sin dato",
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                             StateToggleButton(
                                 label = "MODO",
                                 stateLabel = quickMode.label,
                                 on = true,
                                 onColor = StateOnInk,
                                 offColor = StateOnInk,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.weight(1f),
                                 enabled = snapshot.phase == SafetyPhase.STOPPED &&
                                     !criticalSettingsLocked,
                                 accessibilityLabel = "Modo ${quickMode.label}; tocar para cambiar",
                                 onClick = { applyQuickMode(QuickMode.next(quickMode)) }
                             )
-                            // Si se corta el sensor con una grabacion en curso,
-                            // el boton sigue visible para poder abrir y detener.
-                            if (quickMode == QuickMode.MOTO &&
-                                (sensorReady || rideRecording.active)
-                            ) {
-                                RideEntryButton(onClick = { screen = AppScreen.RIDES })
+                            if (quickMode == QuickMode.MOTO) {
+                                val heading = wt9011.yawDegrees
+                                MotoInfoCard(
+                                    label = "RUMBO",
+                                    value = heading?.let { String.format(Locale.US, "%.0f", it) } ?: "--",
+                                    unit = "°",
+                                    accent = headingAccent,
+                                    available = heading != null,
+                                    description = heading?.let {
+                                        "Rumbo magnetico del sensor ${String.format(Locale.US, "%.0f", it)} grados"
+                                    } ?: "Rumbo magnetico del sensor sin dato",
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (quickMode == QuickMode.COCHE) {
+                                SpeedSourceCard(
+                                    label = "OBD2",
+                                    speedKmh = obdSpeedKmh,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
-                        if (quickMode == QuickMode.MOTO) {
-                            val heading = wt9011.yawDegrees
-                            MotoInfoCard(
-                                label = "RUMBO",
-                                value = heading?.let { String.format(Locale.US, "%.0f", it) } ?: "--",
-                                unit = "°",
-                                accent = headingAccent,
-                                available = heading != null,
-                                description = heading?.let {
-                                    "Rumbo magnetico del sensor ${String.format(Locale.US, "%.0f", it)} grados"
-                                } ?: "Rumbo magnetico del sensor sin dato",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (quickMode == QuickMode.COCHE) {
-                            SpeedSourceCard(
-                                label = "OBD2",
-                                speedKmh = obdSpeedKmh,
-                                modifier = Modifier.weight(1f)
-                            )
+                        // Si se corta el sensor con una grabacion en curso,
+                        // el boton sigue visible para poder abrir y detener.
+                        if (quickMode == QuickMode.MOTO &&
+                            (sensorReady || rideRecording.active)
+                        ) {
+                            RideEntryButton(onClick = { screen = AppScreen.RIDES })
                         }
                     }
                 }
@@ -1452,9 +1451,33 @@ private fun privacyText(): String = buildString {
     append("Borrar datos: al desinstalar la app se borran contactos, clave y registro.")
 }
 
+/** Abre los ajustes de Bluetooth del movil para que el usuario lo encienda. */
+private fun openBluetoothSettings(context: Context) {
+    val actions = listOf(
+        Settings.ACTION_BLUETOOTH_SETTINGS,
+        Settings.ACTION_WIRELESS_SETTINGS,
+        Settings.ACTION_SETTINGS
+    )
+    for (action in actions) {
+        val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(intent) }.isSuccess) return
+    }
+}
+
 private fun historyText(versionLabel: String): String = buildString {
     appendLine("Version instalada: $versionLabel")
     appendLine()
+    appendLine("2.26s - El detalle del recorrido deja una sola grafica temporal: " +
+        "0 de inclinacion en el centro, escala ±30 grados, misma gama de colores que las barras, " +
+        "velocidad en puntos grises y zoom con dos dedos para ampliar una zona.")
+    appendLine("2.25s - Las barras X e Y comparten la escala verde 0-15, amarillo 15-20, " +
+        "naranja 20-25 y rojo hasta el umbral. El detalle del recorrido anade una grafica " +
+        "temporal: tiempo en horizontal, 0 de inclinacion en el centro, izquierda arriba, " +
+        "derecha abajo y linea gris de velocidad.")
+    appendLine("2.24s - Sensores: tocar APAGADO en OBD o SIN BLUETOOTH en el WT9011 abre " +
+        "los ajustes de Bluetooth. El enlace OBD tiene interruptor. Umbral de vuelco 35-50 " +
+        "grados y nueva escala del eje X: verde 0-15, amarillo 15-20, naranja 20-25 y rojo " +
+        "hasta el umbral.")
     appendLine("2.23s - MONITOR OFF ya no desconecta el WT9011: se conserva el perfil MOTO " +
         "y la vista previa sigue viva. El boton RECORRIDO pasa debajo de MODO y el selector " +
         "se llama MODO.")
@@ -3117,7 +3140,7 @@ private fun InstructionsScreen(
             UsageInstruction(
                 title = "4. Caida, orientacion y sensor de vuelco",
                 text = "Con MODO MOTO, un golpe fuerte deja el aviso en espera 15 s y la pantalla se enciende para que puedas cancelarlo. El SOS salta solo si el movil queda inclinado 55 grados o mas durante 4 s seguidos. Se cancela si vuelve a estar vertical, si el GPS marca 30 km/h o mas (sigues rodando) o si pasan esos 15 s. Si lo desactivas, cualquier golpe empieza la cuenta atras directamente. " +
-                    "El sensor WT9011DCL-BT50 solo aparece y funciona con TIPO DE VEHICULO en MOTO. Si lo tienes montado, entra en Configuracion > Sensores, pulsa BUSCAR, elige WT901BLE67 y CONECTAR. Con la moto vertical y quieta aprende la referencia (CALIBRAR); si esta en la pata de cabra espera a enderezarla. Cuando la inclinacion X/Y supera el umbral ajustable (50-60 grados; 55 por defecto) durante 5 s, abre la misma cuenta atras. Es una condicion independiente: no sustituye a la caida del movil, ni a la voz, ni al SOS manual. Las dos barras junto al SOS llevan la inclinacion: la X va encima, a todo el ancho, con su valor debajo, a la izquierda; la Y sube pegada a la derecha de la X hasta tocarla, con su valor al pie, hacia la izquierda. Verde: correcto; amarillo: faltan 15 grados o menos; rojo: umbral alcanzado. En MODO Moto, la pantalla principal muestra ademas TEMP a la izquierda de MODO (temperatura interna del sensor) y RUMBO a la derecha (rumbo magnetico del sensor con su magnetometro); se enlazan al abrir la pantalla, sin necesidad de arrancar el monitor, para comprobar la conexion. Con el sensor conectado y calibrado aparece debajo de MODO el boton RECORRIDO: abre el perfil de inclinaciones por recorrido, con mapa de calor de velocidad e inclinacion. La grabacion es manual y el CSV se queda en el telefono."
+                    "El sensor WT9011DCL-BT50 solo aparece y funciona con TIPO DE VEHICULO en MOTO. Si lo tienes montado, entra en Configuracion > Sensores, pulsa BUSCAR, elige WT901BLE67 y CONECTAR. Con la moto vertical y quieta aprende la referencia (CALIBRAR); si esta en la pata de cabra espera a enderezarla. Cuando la inclinacion X/Y supera el umbral ajustable (35-50 grados; 50 por defecto) durante 5 s, abre la misma cuenta atras. Es una condicion independiente: no sustituye a la caida del movil, ni a la voz, ni al SOS manual. Las dos barras junto al SOS llevan la inclinacion: la X va encima, a todo el ancho, con su valor debajo, a la izquierda; la Y sube pegada a la derecha de la X hasta tocarla, con su valor al pie, hacia la izquierda. En las barras X e Y: verde 0-15 grados, amarillo 15-20, naranja 20-25 y rojo desde 25 hasta el umbral. En MODO Moto, la pantalla principal muestra ademas TEMP a la izquierda de MODO (temperatura interna del sensor) y RUMBO a la derecha (rumbo magnetico del sensor con su magnetometro); se enlazan al abrir la pantalla, sin necesidad de arrancar el monitor, para comprobar la conexion. Con el sensor conectado y calibrado aparece debajo de MODO el boton RECORRIDO: abre el perfil de inclinaciones por recorrido, con mapa de calor de velocidad e inclinacion. La grabacion es manual y el CSV se queda en el telefono."
             )
         }
         item {
@@ -3321,8 +3344,27 @@ private val StateOffInk = Color(0xFFE2660C)
 private val StateOnInk = Color(0xFF1E8E3E)
 
 @androidx.compose.runtime.Composable
-private fun StatusPill(text: String, tone: Tone) {
-    Surface(shape = RoundedCornerShape(50), color = tone.soft, contentColor = tone.text) {
+private fun StatusPill(
+    text: String,
+    tone: Tone,
+    onClick: (() -> Unit)? = null
+) {
+    val modifier = if (onClick != null) {
+        Modifier
+            .clickable(onClick = onClick)
+            .semantics {
+                role = Role.Button
+                contentDescription = "$text; tocar para continuar"
+            }
+    } else {
+        Modifier
+    }
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = tone.soft,
+        contentColor = tone.text
+    ) {
         Text(
             text,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -3359,7 +3401,8 @@ private fun CardHeader(
     leading: (@androidx.compose.runtime.Composable () -> Unit)? = null,
     trailing: (@androidx.compose.runtime.Composable () -> Unit)? = null,
     titleStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.titleSmall,
-    titleWeight: FontWeight? = null
+    titleWeight: FontWeight? = null,
+    onStatusClick: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -3378,7 +3421,7 @@ private fun CardHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (status != null) StatusPill(status, tone)
+            if (status != null) StatusPill(status, tone, onStatusClick)
         }
         trailing?.invoke()
     }
@@ -3395,7 +3438,14 @@ private fun Wt9011Card() {
     val state by Wt9011Controller.state.collectAsStateWithLifecycle()
     val scanResults by Wt9011Controller.scanResults.collectAsStateWithLifecycle()
     var showList by remember { mutableStateOf(false) }
-    var threshold by remember(state.thresholdDegrees) { mutableStateOf(state.thresholdDegrees) }
+    var threshold by remember(state.thresholdDegrees) {
+        mutableStateOf(
+            state.thresholdDegrees.coerceIn(
+                Wt9011Settings.MIN_THRESHOLD_DEGREES,
+                Wt9011Settings.MAX_THRESHOLD_DEGREES
+            )
+        )
+    }
 
     LaunchedEffect(Unit) { Wt9011Controller.refreshSettings(context) }
 
@@ -3425,12 +3475,16 @@ private fun Wt9011Card() {
 
     fun scan() {
         val missing = missingPermissions()
-        if (missing.isEmpty()) {
-            showList = true
-            Wt9011Controller.startScan(context)
-        } else {
+        if (missing.isNotEmpty()) {
             permissionLauncher.launch(missing.toTypedArray())
+            return
         }
+        if (!Wt9011Controller.bluetoothEnabled(context)) {
+            openBluetoothSettings(context)
+            return
+        }
+        showList = true
+        Wt9011Controller.startScan(context)
     }
 
     fun connectSavedOrScan() {
@@ -3442,6 +3496,10 @@ private fun Wt9011Card() {
         val missing = missingPermissions()
         if (missing.isNotEmpty()) {
             permissionLauncher.launch(missing.toTypedArray())
+            return
+        }
+        if (!Wt9011Controller.bluetoothEnabled(context)) {
+            openBluetoothSettings(context)
             return
         }
         Wt9011Controller.connect(context, saved)
@@ -3474,14 +3532,30 @@ private fun Wt9011Card() {
         Wt9011Status.NO_DEVICE -> Tone.OFF
     }
     val saved = Wt9011Settings.loadDevice(context)
+    val bluetoothOn = Wt9011Controller.bluetoothEnabled(context)
+    val effectiveStatus = when {
+        !state.enabled -> "DESACTIVADO"
+        !bluetoothOn -> "SIN BLUETOOTH"
+        else -> statusLabel
+    }
+    val effectiveTone = when {
+        !state.enabled -> Tone.OFF
+        !bluetoothOn -> Tone.BAD
+        else -> tone
+    }
 
     SeguCard(
         title = "SENSOR DE VUELCO (WT9011)",
-        status = if (state.enabled) statusLabel else "DESACTIVADO",
-        tone = if (state.enabled) tone else Tone.OFF,
+        status = effectiveStatus,
+        tone = effectiveTone,
         description = "Solo se activa en MODO MOTO. Condicion independiente: no sustituye a " +
             "CAIDA / ORIENTACION ni a los golpes del movil. Se monta en la moto con el eje Z hacia " +
             "arriba; la inclinacion se mide con X e Y y el rumbo con el magnetometro.",
+        onStatusClick = if (state.enabled && !bluetoothOn) {
+            { openBluetoothSettings(context) }
+        } else {
+            null
+        },
         trailing = {
             Switch(
                 checked = state.enabled,
@@ -3496,6 +3570,13 @@ private fun Wt9011Card() {
         }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.enabled && !bluetoothOn) {
+                OutlinedButton(
+                    onClick = { openBluetoothSettings(context) },
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = CompactButtonPadding
+                ) { TightButtonLabel("ACTIVAR BLUETOOTH") }
+            }
             Text(
                 if (saved.address.isBlank()) "Ningun sensor elegido" else saved.label,
                 style = MaterialTheme.typography.labelLarge,
@@ -3616,17 +3697,26 @@ private fun Wt9011Card() {
             )
             Slider(
                 value = threshold,
-                onValueChange = { threshold = it.roundToInt().coerceIn(50, 60).toFloat() },
+                onValueChange = { value ->
+                    threshold = value.roundToInt()
+                        .coerceIn(
+                            Wt9011Settings.MIN_THRESHOLD_DEGREES.toInt(),
+                            Wt9011Settings.MAX_THRESHOLD_DEGREES.toInt()
+                        )
+                        .toFloat()
+                },
                 valueRange = Wt9011Settings.MIN_THRESHOLD_DEGREES..Wt9011Settings.MAX_THRESHOLD_DEGREES,
-                steps = 9,
+                steps = (Wt9011Settings.MAX_THRESHOLD_DEGREES -
+                    Wt9011Settings.MIN_THRESHOLD_DEGREES).toInt() - 1,
                 onValueChangeFinished = {
                     Wt9011Controller.setThreshold(context, threshold)
                     SafetyStateStore.log("Umbral de vuelco: ${threshold.toInt()} grados")
                 }
             )
             Text(
-                "Verde hasta 15° antes del umbral; amarillo en esos 15°; rojo al alcanzarlo. " +
-                    "La condicion se evalua con 5 s sostenidos y no depende de CAIDA / ORIENTACION.",
+                "En las barras X e Y: verde 0-15°, amarillo 15-20°, naranja 20-25° y rojo " +
+                    "desde 25° hasta el umbral. El umbral se ajusta entre 35° y 50°; la condicion " +
+                    "se evalua con 5 s sostenidos y no depende de CAIDA / ORIENTACION.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -3675,9 +3765,12 @@ private fun SensorMetric(label: String, value: String, modifier: Modifier = Modi
 private fun ObdLinkCard() {
     val context = LocalContext.current
     val obd by ObdLinkController.state.collectAsStateWithLifecycle()
+    var enabled by remember { mutableStateOf(ObdLinkController.isEnabled(context)) }
     var devices by remember { mutableStateOf<List<ObdDevice>>(emptyList()) }
     var showList by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(ObdLinkController.savedDevice(context)) }
+    val hasBluetoothPermission = ObdLinkController.hasPermission(context)
+    val bluetoothOn = hasBluetoothPermission && ObdLinkController.bluetoothEnabled()
     val bluetoothPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -3689,17 +3782,23 @@ private fun ObdLinkCard() {
         }
     }
     fun listDevices() {
-        if (ObdLinkController.hasPermission(context)) {
-            devices = ObdLinkController.bondedDevices(context)
-            showList = true
-        } else {
+        if (!hasBluetoothPermission) {
             bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            return
         }
+        if (!ObdLinkController.bluetoothEnabled()) {
+            openBluetoothSettings(context)
+            return
+        }
+        devices = ObdLinkController.bondedDevices(context)
+        showList = true
     }
 
-    SeguCard(
-        title = "ENLACE CON EL COCHE",
-        status = when (obd.status) {
+    val status = when {
+        !enabled -> "DESACTIVADO"
+        !hasBluetoothPermission -> "SIN PERMISO"
+        !bluetoothOn -> "APAGADO"
+        else -> when (obd.status) {
             ObdStatus.OFF -> "APAGADO"
             ObdStatus.NO_PERMISSION -> "SIN PERMISO"
             ObdStatus.NO_DEVICE -> "SIN ADAPTADOR"
@@ -3707,18 +3806,60 @@ private fun ObdLinkCard() {
             ObdStatus.READY -> "EN MARCHA"
             ObdStatus.NO_DATA -> "SIN DATOS"
             ObdStatus.ERROR -> "ERROR"
-        },
-        tone = when (obd.status) {
+        }
+    }
+    val tone = when {
+        !enabled -> Tone.OFF
+        !hasBluetoothPermission -> Tone.BAD
+        !bluetoothOn -> Tone.BAD
+        else -> when (obd.status) {
             ObdStatus.OFF -> Tone.OFF
             ObdStatus.NO_PERMISSION, ObdStatus.NO_DEVICE, ObdStatus.ERROR -> Tone.BAD
             ObdStatus.CONNECTING, ObdStatus.NO_DATA -> Tone.WARN
             ObdStatus.READY -> Tone.OK
-        },
+        }
+    }
+    val onStatusClick: (() -> Unit)? = when {
+        !enabled -> null
+        !hasBluetoothPermission -> {
+            { bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT) }
+        }
+        !bluetoothOn -> {
+            { openBluetoothSettings(context) }
+        }
+        else -> null
+    }
+
+    SeguCard(
+        title = "ENLACE CON EL COCHE",
+        status = status,
+        tone = tone,
         description = obd.detail.ifBlank {
             "Adaptador ELM327 por Bluetooth. La velocidad y las revoluciones salen del coche; si no " +
-                "hay adaptador se usa el GPS."
+                "hay adaptador se usa el GPS. Usa el interruptor para activar o desactivar el enlace."
+        },
+        onStatusClick = onStatusClick,
+        trailing = {
+            Switch(
+                checked = enabled,
+                onCheckedChange = { checked ->
+                    enabled = checked
+                    ObdLinkController.setEnabled(context, checked)
+                    SafetyStateStore.log(
+                        if (checked) "Enlace OBD activado" else "Enlace OBD desactivado"
+                    )
+                },
+                colors = activeSwitchColors()
+            )
         }
     ) {
+        if (enabled && hasBluetoothPermission && !bluetoothOn) {
+            OutlinedButton(
+                onClick = { openBluetoothSettings(context) },
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = CompactButtonPadding
+            ) { TightButtonLabel("ACTIVAR BLUETOOTH") }
+        }
         Text(
             if (saved.address.isBlank()) "Ningun adaptador elegido" else saved.label,
             style = MaterialTheme.typography.labelLarge,
@@ -3728,17 +3869,20 @@ private fun ObdLinkCard() {
             OutlinedButton(
                 onClick = { listDevices() },
                 modifier = Modifier.weight(1f),
-                contentPadding = CompactButtonPadding
+                contentPadding = CompactButtonPadding,
+                enabled = enabled
             ) { TightButtonLabel("BUSCAR") }
             Button(
                 onClick = { ObdLinkController.connect(context, saved) },
                 modifier = Modifier.weight(1f),
-                contentPadding = CompactButtonPadding
+                contentPadding = CompactButtonPadding,
+                enabled = enabled
             ) { TightButtonLabel("CONECTAR") }
             OutlinedButton(
                 onClick = { ObdLinkController.disconnect() },
                 modifier = Modifier.weight(1f),
-                contentPadding = CompactButtonPadding
+                contentPadding = CompactButtonPadding,
+                enabled = enabled
             ) { TightButtonLabel("CORTAR") }
         }
         if (showList) {
@@ -3815,6 +3959,7 @@ private fun SeguCard(
     tone: Tone = Tone.OFF,
     description: String? = null,
     trailing: (@androidx.compose.runtime.Composable () -> Unit)? = null,
+    onStatusClick: (() -> Unit)? = null,
     content: (@androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null
 ) {
     Card(
@@ -3830,7 +3975,13 @@ private fun SeguCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (title != null || status != null) {
-                CardHeader(title = title, status = status, tone = tone, trailing = trailing)
+                CardHeader(
+                    title = title,
+                    status = status,
+                    tone = tone,
+                    trailing = trailing,
+                    onStatusClick = onStatusClick
+                )
             }
             if (description != null) {
                 Text(
@@ -4409,7 +4560,7 @@ private fun SosPanel(
     val displayY = wt9011.axisYDegrees
     val displayMaxY = wt9011.maxAxisYDegrees
     val displayMinY = wt9011.minAxisYDegrees
-    val xColor = tiltZoneColor(displayX)
+    val xColor = xTiltZoneColor(displayX)
     val yColor = tiltZoneColor(displayY)
     // Solo el valor en dB; si no hay lectura, una raya.
     val audioDbLabel = if (audioLevel.active || audioLevel.fromVoice) audioLevel.label else "—"
@@ -4606,15 +4757,15 @@ private fun HoldProgressBarHorizontal(
                         size = Size(abs(x2 - x1), size.height)
                     )
                 }
-                // Graduacion desde el centro: verde 0-10, amarillo 10-30,
-                // naranja 30-40 y rojo 40-umbral, en los dos sentidos.
-                band(-threshold, -40f, TiltZoneRed)
-                band(-40f, -30f, TiltZoneOrange)
-                band(-30f, -10f, TiltZoneYellow)
-                band(-10f, 10f, StrongGreen)
-                band(10f, 30f, TiltZoneYellow)
-                band(30f, 40f, TiltZoneOrange)
-                band(40f, threshold, TiltZoneRed)
+                // Eje X: verde 0-15, amarillo 15-20, naranja 20-25 y rojo
+                // 25-umbral, en los dos sentidos.
+                band(-threshold, -25f, TiltZoneRed)
+                band(-25f, -20f, TiltZoneOrange)
+                band(-20f, -15f, TiltZoneYellow)
+                band(-15f, 15f, StrongGreen)
+                band(15f, 20f, TiltZoneYellow)
+                band(20f, 25f, TiltZoneOrange)
+                band(25f, threshold, TiltZoneRed)
                 drawLine(
                     color = Color.White.copy(alpha = 0.55f),
                     start = Offset(pad, size.height - 1.dp.toPx()),
@@ -4647,7 +4798,7 @@ private fun HoldProgressBarHorizontal(
                     cap = StrokeCap.Round
                 )
                 drawCircle(
-                    color = tiltZoneColor(max),
+                    color = xTiltZoneColor(max),
                     radius = 2.5.dp.toPx(),
                     center = Offset(mx, markBottom)
                 )
@@ -4662,7 +4813,7 @@ private fun HoldProgressBarHorizontal(
                     cap = StrokeCap.Round
                 )
                 drawCircle(
-                    color = tiltZoneColor(min),
+                    color = xTiltZoneColor(min),
                     radius = 2.5.dp.toPx(),
                     center = Offset(mnx, markBottom)
                 )
@@ -4736,14 +4887,15 @@ private fun HoldProgressBarVertical(
                         size = Size(size.width, abs(y2 - y1))
                     )
                 }
-                // Graduacion simetrica desde el centro hacia arriba/abajo.
-                band(-threshold, -40f, TiltZoneRed)
-                band(-40f, -30f, TiltZoneOrange)
-                band(-30f, -10f, TiltZoneYellow)
-                band(-10f, 10f, StrongGreen)
-                band(10f, 30f, TiltZoneYellow)
-                band(30f, 40f, TiltZoneOrange)
-                band(40f, threshold, TiltZoneRed)
+                // Misma escala que el eje X: verde 0-15, amarillo 15-20,
+                // naranja 20-25 y rojo 25-umbral, en los dos sentidos.
+                band(-threshold, -25f, TiltZoneRed)
+                band(-25f, -20f, TiltZoneOrange)
+                band(-20f, -15f, TiltZoneYellow)
+                band(-15f, 15f, StrongGreen)
+                band(15f, 20f, TiltZoneYellow)
+                band(20f, 25f, TiltZoneOrange)
+                band(25f, threshold, TiltZoneRed)
                 drawLine(
                     color = Color.White.copy(alpha = 0.55f),
                     start = Offset(2.dp.toPx(), size.height - 1.dp.toPx()),
@@ -5070,21 +5222,24 @@ private enum class IndicatorState(val color: Color) {
     OFF(Color(0xFF9AA0A6))
 }
 
-private val StrongGreen = Color(0xFF00C853)
-private val TiltZoneYellow = Color(0xFFFFE082)
-private val TiltZoneOrange = Color(0xFFFF9800)
-private val TiltZoneRed = Color(0xFFE53935)
+internal val StrongGreen = Color(0xFF00C853)
+internal val TiltZoneYellow = Color(0xFFFFE082)
+internal val TiltZoneOrange = Color(0xFFFF9800)
+internal val TiltZoneRed = Color(0xFFE53935)
 
-/** Color de la graduacion de inclinacion: 0-10 verde, 10-30 amarillo, 30-40 naranja, 40+ rojo. */
-private fun tiltZoneColor(angle: Float?): Color {
+/** Color de las barras X e Y: 0-15 verde, 15-20 amarillo, 20-25 naranja, 25+ rojo. */
+internal fun tiltZoneColor(angle: Float?): Color {
     val value = abs(angle ?: 0f)
     return when {
-        value <= 10f -> StrongGreen
-        value <= 30f -> TiltZoneYellow
-        value <= 40f -> TiltZoneOrange
+        value <= 15f -> StrongGreen
+        value <= 20f -> TiltZoneYellow
+        value <= 25f -> TiltZoneOrange
         else -> TiltZoneRed
     }
 }
+
+/** Alias historico: el eje X usa la misma escala que el Y. */
+private fun xTiltZoneColor(angle: Float?): Color = tiltZoneColor(angle)
 
 private fun phaseVisual(phase: SafetyPhase): PhaseVisual = when (phase) {
     SafetyPhase.STOPPED -> PhaseVisual("APAGADO", Tone.OFF.soft, IndicatorState.OFF)

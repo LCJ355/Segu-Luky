@@ -21,7 +21,7 @@ key; InterCOM is a separate app reached only through its exported bridge (see
   GPS reports 30 km/h or more, or when the 15 s window expires while moving.
 - **External rollover sensor (WT9011DCL-BT50, BLE).** An IMU on the chassis or
   seat measures X/Y tilt against a reference learned with the bike upright.
-  A sustained tilt of 55 degrees (adjustable 50-60) for 5 s opens the same
+  A sustained tilt of 50 degrees (adjustable 35-50) for 5 s opens the same
   countdown and the full SOS protocol. It is an independent, non-exclusive
   condition: it does not replace `CAIDA / ORIENTACION`, the phone impacts, voice
   or the manual SOS, and it never duplicates a countdown. The two bars beside
@@ -30,8 +30,8 @@ key; InterCOM is a separate app reached only through its exported bridge (see
   side). The X value sits below its bar, aligned to the left. The Y bar rises
   from the right side of the SOS until it touches the right end of the X bar,
   with its value at its foot, towards the left, and its centre arrow moves
-  up/down. Both bars are colour-banded from the centre: green 0-10°,
-  soft yellow 10-30°, orange 30-40°, red 40° to the threshold; the arrow and
+  up/down. Both bars are colour-banded from the centre: green 0-15°,
+  yellow 15-20°, orange 20-25°, red 25° to the threshold; the arrow and
   value take the current zone colour. They keep faint marks at the maximum and
   minimum tilt since calibration, with a thin white 5 s progress line. The arrow
   and marks sit outside the strip: X arrow and marks above; Y arrow and marks to
@@ -47,7 +47,9 @@ With `TIPO DE VEHICULO` set to MOTO and the WT9011 connected and calibrated, a
 `RECORRIDO` button appears below `MODO`. It opens the local ride history. The
 recording is manual (GRABAR / DETENER), aggregates the lean angle to 2 Hz, and
 requests GPS at 1 Hz only while recording. The detail screen shows a speed x
-lean heatmap whose colour is time, plus the left/right balance and summary.
+lean chart with signed lean (0 in the centre, left above and right below),
+the same colour bands as the bars, speed points and pinch zoom, plus the
+left/right balance and summary.
 Stops below 3 km/h do not enter the profile. Each ride leaves a CSV in the app's
 private folder and a summary JSON for the list; the CSV can be shared manually.
 There is no cloud, account or automatic upload. This profile does not change the
@@ -101,7 +103,7 @@ button goes up one level, not straight to the home screen).
   confirmation, voice trigger and diagnostics
   (device profile, reset learning, optional CSV/ZIP recording). It also carries the
   **SENSOR DE VUELCO (WT9011DCL-BT50)** card with BT scan/connect, calibration,
-  live X/Y, threshold 50-60 degrees and its own enable switch. On the home card only the
+  live X/Y, threshold 35-50 degrees and its own enable switch. On the home card only the
   `SENSIBILIDAD A LOS GOLPES = x,x g` label and a read-only `T. PROMEDIO` row (AUTO/1/2/3; in AUTO both AUTO and the applied minute number are green, and that number blinks three times whenever AUTO changes the window).
 - **Contactos SOS**: contact list in call order, editor, and the map-link note.
 - **Canales de salida SOS**: auto WhatsApp (with its two

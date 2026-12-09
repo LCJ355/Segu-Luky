@@ -12,9 +12,9 @@ object Wt9011Settings {
     private const val KEY_THRESHOLD = "threshold"
     private const val KEY_ENABLED = "enabled"
 
-    const val DEFAULT_THRESHOLD_DEGREES = 55f
-    const val MIN_THRESHOLD_DEGREES = 50f
-    const val MAX_THRESHOLD_DEGREES = 60f
+    const val DEFAULT_THRESHOLD_DEGREES = 50f
+    const val MIN_THRESHOLD_DEGREES = 35f
+    const val MAX_THRESHOLD_DEGREES = 50f
 
     fun loadThreshold(context: Context): Float =
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)

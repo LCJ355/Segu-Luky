@@ -91,6 +91,7 @@ object ObdLinkController {
     private const val PREFERENCES = "obd_prefs"
     private const val KEY_MAC = "obd_mac"
     private const val KEY_NAME = "obd_name"
+    private const val KEY_ENABLED = "obd_enabled"
     private const val SPEED_PERIOD_MS = 200L
     private const val SLOW_PERIOD_MS = 1_000L
     private const val RECONNECT_DELAY_MS = 3_000L
@@ -112,6 +113,35 @@ object ObdLinkController {
 
     fun bluetoothEnabled(): Boolean =
         runCatching { BluetoothAdapter.getDefaultAdapter()?.isEnabled ?: false }.getOrDefault(false)
+
+    fun isEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ENABLED, true)
+
+    /**
+     * Interruptor del enlace OBD. Al apagarlo se corta el adaptador; al
+     * encenderlo se intenta conectar solo si ya hay un ELM327 guardado, hay
+     * permiso, Bluetooth encendido y el perfil es COCHE.
+     */
+    @Synchronized
+    fun setEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_ENABLED, enabled).apply()
+        if (!enabled) {
+            disconnect()
+            return
+        }
+        val saved = savedDevice(context)
+        if (saved.address.isBlank()) {
+            publish(ObdStatus.OFF, "Enlace activado; elige un adaptador emparejado")
+            return
+        }
+        if (SafetyMonitorService.loadVehicleProfile(context) == VehicleProfile.CAR &&
+            hasPermission(context) && bluetoothEnabled()
+        ) {
+            connect(context, saved)
+        }
+    }
 
     /** Adaptadores ya emparejados; en Android 12+ hace falta BLUETOOTH_CONNECT. */
     @SuppressLint("MissingPermission")
@@ -144,6 +174,10 @@ object ObdLinkController {
     /** true si habia algo que arrancar. */
     @Synchronized
     fun connect(context: Context, device: ObdDevice = savedDevice(context)): Boolean {
+        if (!isEnabled(context)) {
+            publish(ObdStatus.OFF, "Enlace OBD desactivado")
+            return false
+        }
         if (!hasPermission(context)) {
             publish(ObdStatus.NO_PERMISSION, "Concede el permiso de Bluetooth a la app.")
             return false

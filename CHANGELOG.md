@@ -1,5 +1,50 @@
 # Changelog
 
+## 2.26s (versionCode 113)
+
+### Grafica unica con velocidad en puntos y zoom
+
+- Se retira el mapa de calor de velocidad/inclinacion. El detalle queda con una
+  sola grafica temporal.
+- La inclinacion sigue con 0° en el centro, izquierda arriba y derecha abajo,
+  con escala vertical fija de ±30° y la misma escala de colores que las barras
+  de la pantalla principal.
+- La velocidad se dibuja como **puntos discontinuos** con su escala en km/h a la
+  derecha, no como linea continua.
+- El eje de tiempo crece con el recorrido. Se puede hacer **zoom con dos dedos**
+  y arrastrar para mover la zona; `VER TODO` vuelve a la ruta completa.
+- 316 pruebas y `lintDebug` sin errores.
+
+## 2.25s (versionCode 112)
+
+### Escala Y y grafica temporal
+
+- **Las barras X e Y usan la misma escala**: verde 0-15°, amarillo 15-20°,
+  naranja 20-25° y rojo desde 25° hasta el umbral.
+- **Nueva grafica temporal del recorrido**:
+  - eje horizontal: tiempo;
+  - eje vertical: 0 en el centro, valores negativos (izquierda) arriba y
+    positivos (derecha) abajo;
+  - linea gris discontinua con la velocidad y su escala en km/h.
+- La serie temporal se guarda cada 5 s en el resumen JSON; los recorridos
+  antiguos sin serie muestran un aviso.
+- 316 pruebas y `lintDebug` sin errores.
+
+## 2.24s (versionCode 111)
+
+### Sensores: Bluetooth, interruptor OBD y umbral 35-50
+
+- **OBD (ELM327)**: si el Bluetooth esta apagado, tocar `APAGADO` abre los
+  ajustes de Bluetooth del movil. Tambien hay un boton `ACTIVAR BLUETOOTH`.
+- **Interruptor del enlace OBD**, igual que el del WT9011: al apagarlo se corta
+  el adaptador y no se reconecta; al encenderlo se intenta conectar si el perfil
+  es COCHE y hay un ELM327 guardado.
+- **WT9011**: tocar `SIN BLUETOOTH` abre los ajustes de Bluetooth del movil.
+- **Umbral de vuelco 35-50 grados** (50 por defecto), con pasos de 1 grado.
+- **Nueva escala del eje X**: verde 0-15 grados, amarillo 15-20, naranja 20-25 y
+  rojo desde 25 hasta el umbral, en ambos lados.
+- 315 pruebas y `lintDebug` sin errores.
+
 ## 2.23s (versionCode 110)
 
 ### Sensor estable y controles mas claros

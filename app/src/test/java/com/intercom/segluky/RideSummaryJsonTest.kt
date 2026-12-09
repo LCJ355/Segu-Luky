@@ -24,7 +24,12 @@ class RideSummaryJsonTest {
         avgSpeedKmh = 57f,
         maxSpeedKmh = 104f,
         gaps = 2,
-        heatmap = List(RideHeatmap.CELLS) { index -> if (index == 17) 42.5f else 0f }
+        heatmap = List(RideHeatmap.CELLS) { index -> if (index == 17) 42.5f else 0f },
+        chart = listOf(
+            RideChartPoint(elapsedMs = 0L, leanDeg = -12f, speedKmh = 50f),
+            RideChartPoint(elapsedMs = 5_000L, leanDeg = 18f, speedKmh = null),
+            RideChartPoint(elapsedMs = 10_000L, leanDeg = 0f, speedKmh = 72f)
+        )
     )
 
     @Test
@@ -51,6 +56,7 @@ class RideSummaryJsonTest {
         assertEquals(original.maxSpeedKmh, decoded.maxSpeedKmh, 0.01f)
         assertEquals(original.gaps, decoded.gaps)
         assertEquals(original.heatmap, decoded.heatmap)
+        assertEquals(original.chart, decoded.chart)
     }
 
     @Test
@@ -63,6 +69,7 @@ class RideSummaryJsonTest {
         assertNotNull(decoded)
         assertEquals(RideHeatmap.CELLS, requireNotNull(decoded).heatmap.size)
         assertEquals(0f, decoded.heatmap.sum(), 0.001f)
+        assertEquals(emptyList<RideChartPoint>(), decoded.chart)
     }
 
     @Test

@@ -29,7 +29,7 @@ class Wt9011TiltWatchTest {
         return last
     }
 
-    private fun calibratedWatch(threshold: Float = 55f): Wt9011TiltWatch {
+    private fun calibratedWatch(threshold: Float = 50f): Wt9011TiltWatch {
         val watch = Wt9011TiltWatch(thresholdDegrees = threshold)
         val reading = feed(watch, 0f, 0L, 3_100L)
         assertTrue(reading.calibrated)
@@ -37,13 +37,13 @@ class Wt9011TiltWatchTest {
     }
 
     @Test
-    fun defaultThresholdIsFiftyFiveAndStaysInRange() {
+    fun defaultThresholdIsFiftyAndStaysInRange() {
         val watch = Wt9011TiltWatch()
-        assertEquals(55f, watch.thresholdDegrees, 0.001f)
-        watch.setThreshold(80f)
-        assertEquals(60f, watch.thresholdDegrees, 0.001f)
-        watch.setThreshold(10f)
         assertEquals(50f, watch.thresholdDegrees, 0.001f)
+        watch.setThreshold(80f)
+        assertEquals(50f, watch.thresholdDegrees, 0.001f)
+        watch.setThreshold(10f)
+        assertEquals(35f, watch.thresholdDegrees, 0.001f)
     }
 
     @Test
@@ -114,7 +114,7 @@ class Wt9011TiltWatchTest {
         while (time <= 20_000L) {
             val reading = feed(watch, 56f, time, 0L)
             val tilt = reading.tiltDegrees ?: 0f
-            if (firstAboveAt == null && tilt >= 55f) firstAboveAt = time
+            if (firstAboveAt == null && tilt >= watch.thresholdDegrees) firstAboveAt = time
             if (reading.triggered) {
                 triggeredAt = time
                 break
@@ -129,7 +129,7 @@ class Wt9011TiltWatchTest {
     @Test
     fun doesNotTriggerBelowThresholdMinusHysteresis() {
         val watch = calibratedWatch()
-        val reading = feed(watch, 54f, 3_200L, 10_000L)
+        val reading = feed(watch, 44f, 3_200L, 10_000L)
         assertFalse(reading.triggered)
     }
 
@@ -158,9 +158,9 @@ class Wt9011TiltWatchTest {
 
     @Test
     fun thresholdChangeAppliesToTheSameCalibration() {
-        val watch = calibratedWatch(threshold = 55f)
-        watch.setThreshold(50f)
-        val reading = feed(watch, 52f, 3_200L, 10_000L)
+        val watch = calibratedWatch(threshold = 50f)
+        watch.setThreshold(35f)
+        val reading = feed(watch, 40f, 3_200L, 10_000L)
         assertTrue(reading.triggered)
     }
 

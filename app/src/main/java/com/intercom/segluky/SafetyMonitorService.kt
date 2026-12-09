@@ -1011,7 +1011,7 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
         // En coche se intenta enlazar con el adaptador al arrancar el monitor; si no
         // hay adaptador o falla, la app sigue con el movil y el GPS (el fallo queda
         // en la tarjeta del coche, nunca en el camino del SOS).
-        if (vehicleProfile == VehicleProfile.CAR) {
+        if (vehicleProfile == VehicleProfile.CAR && ObdLinkController.isEnabled(this)) {
             val saved = ObdLinkController.savedDevice(this)
             if (saved.address.isNotBlank() && ObdLinkController.hasPermission(this)) {
                 ObdLinkController.connect(this, saved)

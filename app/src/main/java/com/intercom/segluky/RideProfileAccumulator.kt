@@ -45,6 +45,8 @@ class RideProfileAccumulator(
     private var maxSpeedKmh = 0f
     private var distanceM = 0.0
     private var gaps = 0
+    private val chartPoints = ArrayList<RideChartPoint>(256)
+    private var nextChartAtMs = 0L
 
     /** Velocidad GPS. Se guarda la ultima aunque el bloque aun no haya cerrado. */
     fun onSpeed(timestampMs: Long, speedKmh: Float) {
@@ -136,7 +138,8 @@ class RideProfileAccumulator(
             avgSpeedKmh = avgSpeed,
             maxSpeedKmh = maxSpeedKmh,
             gaps = gaps,
-            heatmap = heatmap.toList()
+            heatmap = heatmap.toList(),
+            chart = chartPoints.toList()
         )
     }
 
@@ -168,6 +171,10 @@ class RideProfileAccumulator(
             speedSamples++
             if (speed > maxSpeedKmh) maxSpeedKmh = speed
         }
+        if (elapsed >= nextChartAtMs) {
+            chartPoints.add(RideChartPoint(elapsed, lean, speed))
+            nextChartAtMs = elapsed + CHART_PERIOD_MS
+        }
         onBucket(bucket)
     }
 
@@ -184,5 +191,6 @@ class RideProfileAccumulator(
         const val BALANCE_DEADBAND_DEG = 3f
         const val MAX_SPEED_KMH = 250f
         const val MAX_DISTANCE_JUMP_M = 1_000.0
+        const val CHART_PERIOD_MS = 5_000L
     }
 }

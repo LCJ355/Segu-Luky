@@ -77,7 +77,7 @@ the normalized message matches exactly.
   de configuracion a 9 ejes / 50 Hz / mascara `0x07`; el magnetometro da el
   rumbo del sensor y la inclinacion sigue calculandose con la gravedad.
 - `Wt9011TiltWatch` calcula la inclinacion X/Y contra una referencia aprendida
-  con la moto vertical, con pasa-bajos de gravedad, umbral 50-60 grados, 5 s
+  con la moto vertical, con pasa-bajos de gravedad, umbral 35-50 grados, 5 s
   sostenidos, histeresis y rearme. No usa el magnetometro ni el rumbo.
 - `SafetyMonitorService` solo consume el evento de vuelco: comprueba que el
   monitor este activo y que no haya SOS o envio en curso, y llama a

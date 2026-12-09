@@ -138,6 +138,19 @@ class RideProfileAccumulatorTest {
     }
 
     @Test
+    fun chartKeepsOnePointEveryFiveSeconds() {
+        val accumulator = accumulator()
+        accumulator.onSpeed(0L, 50f)
+        feedLean(accumulator, 0L, 12_000L, 20f)
+        val summary = accumulator.finish(endedAtWallMs = 13_000L, nowElapsedMs = 12_000L)
+
+        assertEquals(3, summary.chart.size)
+        assertEquals(listOf(0L, 5_000L, 10_000L), summary.chart.map { it.elapsedMs })
+        assertEquals(20f, summary.chart.first().leanDeg, 0.1f)
+        assertEquals(50f, summary.chart.first().speedKmh ?: -1f, 0.1f)
+    }
+
+    @Test
     fun heatmapIndexUsesSpeedAndLeanBands() {
         assertEquals(0, RideHeatmap.cellIndex(0f, 0f))
         assertEquals(17, RideHeatmap.cellIndex(22f, 65f))

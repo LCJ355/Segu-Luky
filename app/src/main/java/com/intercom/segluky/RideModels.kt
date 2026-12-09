@@ -11,6 +11,13 @@ data class RideBucket(
     val speedKmh: Float?
 )
 
+/** Punto de la grafica temporal: tiempo, inclinacion firmada y velocidad. */
+data class RideChartPoint(
+    val elapsedMs: Long,
+    val leanDeg: Float,
+    val speedKmh: Float?
+)
+
 /**
  * Resumen de un recorrido. La inclinacion positiva es derecha y la negativa
  * izquierda, igual que la barra X de la pantalla principal.
@@ -37,7 +44,9 @@ data class RideSummary(
     val avgSpeedKmh: Float,
     val maxSpeedKmh: Float,
     val gaps: Int,
-    val heatmap: List<Float> = List(RideHeatmap.CELLS) { 0f }
+    val heatmap: List<Float> = List(RideHeatmap.CELLS) { 0f },
+    /** Serie temporal reducida (una muestra cada 5 s) para la grafica. */
+    val chart: List<RideChartPoint> = emptyList()
 ) {
     val hasMovingData: Boolean get() = movingTimeMs > 0L
     val totalLeanTimeMs: Long get() = leftTimeMs + rightTimeMs
@@ -103,6 +112,18 @@ object RideSummaryJson {
     fun encode(summary: RideSummary): String {
         val heatmap = JSONArray()
         summary.heatmap.forEach { heatmap.put(it.toDouble()) }
+        val chart = JSONArray()
+        summary.chart.forEach { point ->
+            val json = JSONObject()
+                .put("t", point.elapsedMs)
+                .put("lean", point.leanDeg.toDouble())
+            if (point.speedKmh != null) {
+                json.put("speed", point.speedKmh.toDouble())
+            } else {
+                json.put("speed", JSONObject.NULL)
+            }
+            chart.put(json)
+        }
         return JSONObject()
             .put("schema", SCHEMA)
             .put("id", summary.id)
@@ -123,6 +144,7 @@ object RideSummaryJson {
             .put("max_speed_kmh", summary.maxSpeedKmh.toDouble())
             .put("gaps", summary.gaps)
             .put("heatmap", heatmap)
+            .put("chart", chart)
             .toString()
     }
 
@@ -131,6 +153,30 @@ object RideSummaryJson {
         val heatmapJson = json.optJSONArray("heatmap")
         val heatmap = List(RideHeatmap.CELLS) { index ->
             heatmapJson?.optDouble(index, 0.0)?.toFloat() ?: 0f
+        }
+        val chartJson = json.optJSONArray("chart")
+        val chart = buildList {
+            if (chartJson != null) {
+                for (index in 0 until chartJson.length()) {
+                    val point = chartJson.optJSONObject(index) ?: continue
+                    val elapsed = point.optLong("t", -1L)
+                    val lean = point.optDouble("lean", Double.NaN)
+                    if (elapsed < 0L || !lean.isFinite()) continue
+                    add(
+                        RideChartPoint(
+                            elapsedMs = elapsed,
+                            leanDeg = lean.toFloat(),
+                            speedKmh = if (point.isNull("speed")) {
+                                null
+                            } else {
+                                point.optDouble("speed", Double.NaN)
+                                    .takeIf { it.isFinite() }
+                                    ?.toFloat()
+                            }
+                        )
+                    )
+                }
+            }
         }
         RideSummary(
             id = json.getString("id"),
@@ -150,7 +196,8 @@ object RideSummaryJson {
             avgSpeedKmh = json.optDouble("avg_speed_kmh", 0.0).toFloat(),
             maxSpeedKmh = json.optDouble("max_speed_kmh", 0.0).toFloat(),
             gaps = json.optInt("gaps", 0),
-            heatmap = heatmap
+            heatmap = heatmap,
+            chart = chart
         )
     }.getOrNull()
 }
