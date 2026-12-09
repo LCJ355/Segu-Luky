@@ -3,6 +3,7 @@ package com.intercom.segluky
 import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.exp
 import kotlin.math.sqrt
 
@@ -29,7 +30,14 @@ class Wt9011TiltWatch(
         /** La condicion esta activa (inclinacion sostenida). */
         val sustained: Boolean,
         /** Flanco: se ha alcanzado la condicion y aun no se ha rearmado. */
-        val triggered: Boolean
+        val triggered: Boolean,
+        /**
+         * Balanceo lateral relativo a la vertical calibrada, con el mismo signo
+         * que la barra X de la pantalla (positivo = lado derecho de la barra).
+         * Es el valor que usa el perfil de recorrido; no altera [tiltDegrees]
+         * ni el umbral de vuelco.
+         */
+        val leanXDegrees: Float? = null
     )
 
     private var threshold = thresholdDegrees.coerceIn(
@@ -55,6 +63,7 @@ class Wt9011TiltWatch(
     private var baselineX = 0f
     private var baselineY = 0f
     private var baselineZ = 0f
+    private var baselineRollDegrees = 0f
     private var calibrated = false
     private var relaxedCalibration = false
 
@@ -65,6 +74,7 @@ class Wt9011TiltWatch(
     private var lastTilt: Float? = null
     private var lastAxisX: Float? = null
     private var lastAxisY: Float? = null
+    private var lastLeanX: Float? = null
 
     val thresholdDegrees: Float get() = threshold
 
@@ -106,12 +116,14 @@ class Wt9011TiltWatch(
         baselineX = 0f
         baselineY = 0f
         baselineZ = 0f
+        baselineRollDegrees = 0f
         tiltedSince = null
         triggered = false
         rearmSince = null
         lastTilt = null
         lastAxisX = null
         lastAxisY = null
+        lastLeanX = null
     }
 
     fun feed(
@@ -195,18 +207,23 @@ class Wt9011TiltWatch(
             baselineX = averageX / length
             baselineY = averageY / length
             baselineZ = averageZ / length
+            baselineRollDegrees = Math.toDegrees(
+                atan2(baselineX.toDouble(), baselineZ.toDouble())
+            ).toFloat()
             calibrated = true
             relaxedCalibration = false
             lastTilt = 0f
             lastAxisX = 0f
             lastAxisY = 0f
+            lastLeanX = 0f
             return Reading(
                 calibrated = true,
                 tiltDegrees = 0f,
                 axisXDegrees = 0f,
                 axisYDegrees = 0f,
                 sustained = false,
-                triggered = false
+                triggered = false,
+                leanXDegrees = 0f
             )
         }
 
@@ -214,10 +231,18 @@ class Wt9011TiltWatch(
         val tilt = Math.toDegrees(acos(dot.toDouble())).toFloat()
         val axisX = Math.toDegrees(asin(unitX.coerceIn(-1f, 1f).toDouble())).toFloat()
         val axisY = Math.toDegrees(asin(unitY.coerceIn(-1f, 1f).toDouble())).toFloat()
+        val currentRoll = Math.toDegrees(
+            atan2(unitX.toDouble(), unitZ.toDouble())
+        ).toFloat()
+        var relativeRoll = currentRoll - baselineRollDegrees
+        while (relativeRoll > 180f) relativeRoll -= 360f
+        while (relativeRoll < -180f) relativeRoll += 360f
 
         lastTilt = tilt
         lastAxisX = axisX
         lastAxisY = axisY
+        // Mismo signo que la barra X: displayX = -axisXDegrees.
+        lastLeanX = -relativeRoll
 
         if (tilt >= threshold) {
             rearmSince = null
@@ -242,7 +267,8 @@ class Wt9011TiltWatch(
             axisXDegrees = axisX,
             axisYDegrees = axisY,
             sustained = triggered,
-            triggered = triggered
+            triggered = triggered,
+            leanXDegrees = lastLeanX
         )
     }
 
@@ -273,7 +299,8 @@ class Wt9011TiltWatch(
         axisXDegrees = lastAxisX,
         axisYDegrees = lastAxisY,
         sustained = triggered,
-        triggered = triggered
+        triggered = triggered,
+        leanXDegrees = lastLeanX
     )
 
     companion object {

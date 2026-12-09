@@ -90,6 +90,10 @@ data class Wt9011State(
             status == Wt9011Status.READY ||
             status == Wt9011Status.NO_DATA
 
+    /** Enlace vivo, calibrado y con tramas: sirve para grabar un recorrido. */
+    val functional: Boolean
+        get() = enabled && status == Wt9011Status.READY && calibrated
+
     /** Estado del semaforo de inclinacion: 0 correcto, 1 cerca, 2 SOS. */
     val tiltLevel: Int
         get() {
@@ -144,6 +148,13 @@ object Wt9011Controller {
 
     /** El servicio lo usa para abrir la cuenta atras; se ejecuta en el hilo principal. */
     var onFall: ((Wt9011Fall) -> Unit)? = null
+
+    /**
+     * Muestra de balanceo relativa a la calibracion para el perfil de recorrido.
+     * Se entrega a la frecuencia del sensor (~50 Hz) y en el hilo principal; el
+     * grabador la reduce a 2 Hz. No interviene en la deteccion de vuelco.
+     */
+    var onLeanSample: ((timestampMs: Long, leanDegrees: Float) -> Unit)? = null
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -999,6 +1010,12 @@ object Wt9011Controller {
             gz = sample.gz,
             timestamp = now
         )
+        if (reading.calibrated) {
+            val leanX = reading.leanXDegrees
+            if (leanX != null) {
+                runCatching { onLeanSample?.invoke(now, leanX) }
+            }
+        }
         val levelStatus = when {
             !reading.calibrated -> Wt9011Status.CALIBRATING
             else -> Wt9011Status.READY

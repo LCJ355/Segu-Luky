@@ -42,8 +42,8 @@ android {
         applicationId = "com.intercom.segluky"
         minSdk = 29
         targetSdk = 35
-        versionCode = 107
-        versionName = "2.20s"
+        versionCode = 110
+        versionName = "2.23s"
         // La app esta en espanol: no empaquetar las traducciones de las librerias.
         resourceConfigurations += listOf("es")
     }

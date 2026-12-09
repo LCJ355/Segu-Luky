@@ -1,5 +1,47 @@
 # Changelog
 
+## 2.23s (versionCode 110)
+
+### Sensor estable y controles mas claros
+
+- **MONITOR OFF ya no desconecta el WT9011.** Al parar el monitor se conserva el
+  perfil de vehiculo (MOTO), asi que la vista previa del sensor sigue viva y el
+  boton RECORRIDO no desaparece.
+- **El boton RECORRIDO pasa debajo de MODO**, en la columna central. Ya no esta
+  encima de TEMP.
+- **El selector se llama MODO**, sin los guiones ni los espacios de antes.
+- 315 pruebas y `lintDebug` sin errores.
+
+## 2.22s (versionCode 109)
+
+### Borrar recorridos
+
+- **BORRAR RECORRIDO** en el detalle, con confirmación. Elimina el CSV y el
+  resumen JSON de ese recorrido.
+- **BORRAR TODOS LOS RECORRIDOS** en la lista, con confirmación y recuento. No
+  toca una grabación en curso (su `.part` sigue escribiendo hasta DETENER).
+- El historial se actualiza al borrar y muestra el estado vacío si ya no queda
+  ninguno.
+- 314 pruebas y `lintDebug` sin errores.
+
+## 2.21s (versionCode 108)
+
+### Perfil de inclinaciones por recorrido
+
+- **Nuevo perfil local de recorrido** con el eje X del WT9011 y la velocidad
+  GPS: resumen, mapa de calor velocidad/inclinación y balance izquierda/derecha.
+- **Botón RECORRIDO encima de TEMP**, visible solo en MOTO con el WT9011
+  conectado y calibrado. Abre el historial y muestra el tiempo si está grabando.
+- **Grabación manual** (GRABAR / DETENER). El perfil se agrega a 2 Hz y el GPS
+  se pide a 1 Hz solo mientras dura el recorrido; el monitor de seguridad sigue
+  funcionando igual.
+- **CSV por recorrido** en la carpeta privada de la app, con resumen JSON para el
+  historial. Se puede compartir el CSV; no hay cuentas, servidores ni subida
+  automática.
+- La inclinación del perfil se calcula respecto a la calibración y no cambia el
+  umbral de vuelco ni el camino del SOS.
+- 313 pruebas y `lintDebug` sin errores.
+
 ## 2.20s (versionCode 107)
 
 ### Marcas X arriba y valor sin solape

@@ -20,6 +20,9 @@ object SafetyStateStore {
     }
 
     fun reset() {
-        _snapshot.value = SafetySnapshot()
+        // El perfil de vehiculo es configuracion, no estado del monitor: al
+        // parar el monitor debe seguir en MOTO para no soltar el WT9011.
+        val vehicle = _snapshot.value.vehicleProfile
+        _snapshot.value = SafetySnapshot(vehicleProfile = vehicle)
     }
 }

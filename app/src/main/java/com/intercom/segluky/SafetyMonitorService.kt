@@ -286,7 +286,7 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
                     }
                     SafetyStateStore.log("Golpe sin caida confirmada; monitor rearmado")
                     syncGyroscopeListener()
-                    setLocationUpdateInterval(LOCATION_INTERVAL_ROUTINE_MS, LOCATION_MIN_DISTANCE_ROUTINE_M)
+                    restoreLocationInterval()
                     persistRuntime()
                     updateNotification(force = true)
                 }
@@ -303,7 +303,7 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
                     }
                     SafetyStateStore.log("Caida descartada; monitor rearmado")
                     syncGyroscopeListener()
-                    setLocationUpdateInterval(LOCATION_INTERVAL_ROUTINE_MS, LOCATION_MIN_DISTANCE_ROUTINE_M)
+                    restoreLocationInterval()
                     persistRuntime()
                     updateNotification(force = true)
                 }
@@ -352,6 +352,7 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
         )
         Wt9011Controller.refreshSettings(this)
         Wt9011Controller.onFall = ::onExternalFall
+        Wt9011Controller.onLeanSample = ::onLeanSample
         createNotificationChannels()
     }
 
@@ -371,6 +372,8 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
                 if (ensureForegroundForCurrentState()) cancelActiveEvent()
             }
             ACTION_STOP -> stopMonitoringAndService()
+            ACTION_START_RIDE -> startRideFromIntent()
+            ACTION_STOP_RIDE -> stopRideFromIntent()
             ACTION_ALARM_COMPLETE -> {
                 val restoredEnd = restoredCountdownEnd()
                 if (restoredEnd == null) {
@@ -407,6 +410,9 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
             ACTION_RELOAD_CONFIG -> {
                 val wasOrientationConfigured = orientationConfigured
                 vehicleProfile = loadVehicleProfile(this)
+                if (vehicleProfile != VehicleProfile.MOTO && RideRecorder.isRecording) {
+                    stopRideRecording()
+                }
                 SafetyStateStore.update { it.copy(vehicleProfile = vehicleProfile) }
                 orientationConfigured = loadFallOrientationGate(this)
                 val sensitivity = loadSensitivity(this)
@@ -446,7 +452,9 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
             }
         }
 
-        return if (monitoringEnabled || countdownEndsAt != null || dispatchInProgress) {
+        return if (monitoringEnabled || countdownEndsAt != null || dispatchInProgress ||
+            RideRecorder.isRecording
+        ) {
             START_STICKY
         } else {
             START_NOT_STICKY
@@ -462,7 +470,11 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
         }
         stopTicker()
         window.removeCallbacksAndMessages(null)
+        if (RideRecorder.isRecording) {
+            RideRecorder.stop()
+        }
         Wt9011Controller.onFall = null
+        Wt9011Controller.onLeanSample = null
         Wt9011Controller.setMonitoring(this, false)
         ObdLinkController.disconnect()
         unregisterSensors()
@@ -510,6 +522,120 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
         }
         if (!detector.confirmExternalFall("vuelco: sensor externo $tilt")) {
             SafetyStateStore.log("Vuelco ignorado: la cuenta atras ya esta activa")
+        }
+    }
+
+    /** Muestra del WT9011 para el perfil; el grabador la ignora si no graba. */
+    private fun onLeanSample(timestampMs: Long, leanDegrees: Float) {
+        RideRecorder.onLean(timestampMs, leanDegrees)
+    }
+
+    private fun startRideFromIntent() {
+        if (vehicleProfile != VehicleProfile.MOTO) {
+            refuseRide("Recorrido no iniciado: solo esta disponible en MOTO")
+            return
+        }
+        if (countdownEndsAt != null || dispatchInProgress ||
+            (detector.currentPhase != SafetyPhase.STOPPED &&
+                detector.currentPhase != SafetyPhase.MONITORING)
+        ) {
+            refuseRide("Recorrido no iniciado: hay un evento de seguridad activo")
+            return
+        }
+        // El servicio pudo recibir el intent con el monitor apagado. En ese caso
+        // se comprueba el sensor de vista previa antes de arrancar: al activar el
+        // monitor el WT9011 vuelve a calibrar y no se puede exigir READY aqui.
+        val wasMonitoring = monitoringEnabled
+        if (!Wt9011Controller.state.value.functional) {
+            refuseRide("Recorrido no iniciado: WT9011 no conectado, sin datos o sin calibrar")
+            return
+        }
+        if (!monitoringEnabled) {
+            if (!resumePendingDispatchIfAny()) resumePersistedStateOrStartMonitoring()
+        }
+        if (!monitoringEnabled) {
+            refuseRide("Recorrido no iniciado: el monitor no arranco")
+            return
+        }
+        if (countdownEndsAt != null || dispatchInProgress ||
+            (detector.currentPhase != SafetyPhase.STOPPED &&
+                detector.currentPhase != SafetyPhase.MONITORING)
+        ) {
+            refuseRide("Recorrido no iniciado: hay un evento de seguridad activo")
+            return
+        }
+        if (wasMonitoring && !Wt9011Controller.state.value.functional) {
+            refuseRide("Recorrido no iniciado: el WT9011 dejo de responder")
+            return
+        }
+        if (!RideRecorder.start(this)) {
+            refuseRide("Recorrido no iniciado: no se pudo abrir el CSV")
+            return
+        }
+        restartLocationUpdates()
+        updateNotification(force = true)
+        SafetyStateStore.log("Recorrido iniciado")
+    }
+
+    private fun stopRideFromIntent() {
+        if (RideRecorder.isRecording) {
+            stopRideRecording()
+            return
+        }
+        // Si el servicio se desperto solo para un STOP sin grabacion, cumple el
+        // contrato de startForeground y cierra.
+        if (!monitoringEnabled) {
+            if (startSpecialForeground("Recorrido detenido")) {
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            }
+            stopSelf()
+        }
+    }
+
+    private fun stopRideRecording() {
+        RideRecorder.stop()
+        if (monitoringEnabled) restartLocationUpdates()
+        updateNotification(force = true)
+        val error = RideRecorder.state.value.error
+        if (error.isNullOrBlank()) {
+            SafetyStateStore.log("Recorrido guardado")
+        } else {
+            SafetyStateStore.log("Recorrido: $error")
+        }
+    }
+
+    /**
+     * Cierra una peticion que no puede grabar. Si el servicio no estaba activo,
+     * hay que llamar a startForeground igualmente y apagarlo: Android no perdona
+     * un startForegroundService que no llega a mostrar su notificacion.
+     */
+    private fun refuseRide(reason: String) {
+        SafetyStateStore.log(reason)
+        if (!monitoringEnabled) {
+            if (startSpecialForeground("Recorrido no iniciado")) {
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            }
+            stopSelf()
+        }
+    }
+
+    /** Recalcula el intervalo de GPS: 1 Hz mientras se graba, 20 s si no. */
+    private fun restartLocationUpdates() {
+        if (!canUsePreciseLocation()) return
+        if (locationUpdatesRegistered) removeLocationUpdates()
+        requestLocationUpdates()
+    }
+
+    /** Vuelve al intervalo que toque tras cerrar una validacion o un SOS. */
+    private fun restoreLocationInterval() {
+        if (!locationUpdatesRegistered) {
+            if (canUsePreciseLocation()) requestLocationUpdates()
+            return
+        }
+        if (RideRecorder.isRecording) {
+            setLocationUpdateInterval(LOCATION_INTERVAL_RIDE_MS, 0f)
+        } else {
+            setLocationUpdateInterval(LOCATION_INTERVAL_ROUTINE_MS, LOCATION_MIN_DISTANCE_ROUTINE_M)
         }
     }
 
@@ -639,6 +765,8 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
 
     override fun onLocationChanged(location: Location) {
         val eventTime = location.elapsedRealtimeNanos / 1_000_000L
+        val previousLocation = lastQualifiedLocation
+        val previousLocationAt = lastQualifiedLocationAt
         val accuracy = location.accuracy.takeIf { location.hasAccuracy() && it.isFinite() }
         val qualifiedFix = accuracy != null && accuracy <= MAX_QUALIFIED_GPS_ACCURACY_METERS
         lastAccuracy = accuracy
@@ -661,12 +789,26 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
             }
             maybeSendLocationFollowUp(location)
         }
+        if (RideRecorder.isRecording) {
+            if (speedQualified && speed != null) {
+                RideRecorder.onSpeed(eventTime, speed)
+            }
+            if (qualifiedFix && previousLocation != null && previousLocationAt != null) {
+                val deltaMs = eventTime - previousLocationAt
+                if (deltaMs in 0..MAX_RIDE_LOCATION_GAP_MS) {
+                    val deltaM = previousLocation.distanceTo(location).toDouble()
+                    if (deltaM.isFinite()) {
+                        RideRecorder.onDistance(deltaM)
+                    }
+                }
+            }
+        }
         detector.onLocation(
             speedKmh = speed.takeIf { speedQualified },
             timestamp = eventTime,
             qualifiedFix = qualifiedFix
         )
-        if (qualifiedFix && countdownEndsAt == null &&
+        if (qualifiedFix && countdownEndsAt == null && !RideRecorder.isRecording &&
             (currentLocationIntervalMs != LOCATION_INTERVAL_ROUTINE_MS ||
                 currentLocationMinDistanceM != LOCATION_MIN_DISTANCE_ROUTINE_M)
         ) {
@@ -1076,6 +1218,7 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
             detectorPhase == SafetyPhase.COUNTDOWN ||
                 detectorPhase == SafetyPhase.VALIDATING ||
                 detectorPhase == SafetyPhase.FALL_CANDIDATE -> LOCATION_INTERVAL_VALIDATION_MS
+            RideRecorder.isRecording -> LOCATION_INTERVAL_RIDE_MS
             lastQualifiedLocationAt != null -> LOCATION_INTERVAL_ROUTINE_MS
             else -> LOCATION_INTERVAL_INITIAL_MS
         }
@@ -1083,6 +1226,7 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
             detectorPhase == SafetyPhase.COUNTDOWN ||
                 detectorPhase == SafetyPhase.VALIDATING ||
                 detectorPhase == SafetyPhase.FALL_CANDIDATE -> 0f
+            RideRecorder.isRecording -> 0f
             lastQualifiedLocationAt != null -> LOCATION_MIN_DISTANCE_ROUTINE_M
             else -> 0f
         }
@@ -1947,9 +2091,7 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
                     startSpecialForeground("Monitor de seguridad activo")
             }
             startTicker()
-            if (locationUpdatesRegistered) {
-                setLocationUpdateInterval(LOCATION_INTERVAL_ROUTINE_MS, LOCATION_MIN_DISTANCE_ROUTINE_M)
-            }
+            restoreLocationInterval()
             persistRuntime()
             updateNotification(force = true)
         } else {
@@ -2620,6 +2762,9 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
     }
 
     private fun stopMonitoringAndService() {
+        if (RideRecorder.isRecording) {
+            RideRecorder.stop()
+        }
         monitoringEnabled = false
         Wt9011Controller.setMonitoring(this, false)
         runtimeRepository.setMonitoringRequested(false)
@@ -3298,7 +3443,11 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
             }
             SafetyPhase.VALIDATING -> "Validando posible impacto"
             SafetyPhase.FALL_CANDIDATE -> "POSIBLE CAIDA: verificando inclinacion"
-            else -> "Monitor de seguridad activo"
+            else -> if (RideRecorder.isRecording) {
+                "Recorrido en curso; monitor de seguridad activo"
+            } else {
+                "Monitor de seguridad activo"
+            }
         }
         if (!force && text == lastNotificationText) return
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
@@ -3409,6 +3558,8 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
         private const val LOCATION_INTERVAL_INITIAL_MS = 2_000L
         private const val LOCATION_INTERVAL_ROUTINE_MS = 20_000L
         private const val LOCATION_INTERVAL_VALIDATION_MS = 2_000L
+        private const val LOCATION_INTERVAL_RIDE_MS = 1_000L
+        private const val MAX_RIDE_LOCATION_GAP_MS = 30_000L
         private const val SPEED_POLICY_MAX_AGE_MS = 30_000L
         /**
          * Edad maxima de la ultima velocidad conocida para clasificar un golpe.
@@ -3455,6 +3606,8 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
         private const val MAX_QUALIFIED_GPS_ACCURACY_METERS = 100f
         private const val MAX_SPEED_ACCURACY_MS = 5f
         private const val ACTION_START = "com.intercom.segluky.START"
+        private const val ACTION_START_RIDE = "com.intercom.segluky.START_RIDE"
+        private const val ACTION_STOP_RIDE = "com.intercom.segluky.STOP_RIDE"
         internal const val ACTION_ALARM_COMPLETE = "com.intercom.segluky.ALARM_COMPLETE"
         internal const val ACTION_WHATSAPP_ADVANCE = "com.intercom.segluky.WHATSAPP_ADVANCE"
         internal const val ACTION_RELOAD_CONFIG = "com.intercom.segluky.RELOAD_CONFIG"
@@ -3482,6 +3635,22 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
 
         fun start(context: Context) {
             send(context, ACTION_START)
+        }
+
+        /**
+         * Arranca una grabacion solo si el vehiculo es MOTO y el WT9011 esta
+         * conectado y calibrado. Devuelve false sin arrancar el servicio si no
+         * se cumple; la pantalla usa ese false para explicar el motivo.
+         */
+        fun startRide(context: Context): Boolean {
+            if (loadVehicleProfile(context) != VehicleProfile.MOTO) return false
+            if (!Wt9011Controller.state.value.functional) return false
+            send(context, ACTION_START_RIDE)
+            return true
+        }
+
+        fun stopRide(context: Context) {
+            send(context, ACTION_STOP_RIDE)
         }
 
         fun stop(context: Context) {

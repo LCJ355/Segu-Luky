@@ -560,10 +560,12 @@ class MainActivity : ComponentActivity() {
                     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
                     val tempAccent = if (isDark) Color(0xFFFFB74D) else Color(0xFFE65100)
                     val headingAccent = if (isDark) Color(0xFF4FC3F7) else Color(0xFF0277BD)
+                    val sensorReady = quickMode == QuickMode.MOTO && wt9011.functional
+                    val rideRecording by RideRecorder.state.collectAsStateWithLifecycle()
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Top
                     ) {
                         if (quickMode == QuickMode.COCHE) {
                             SpeedSourceCard(
@@ -576,27 +578,44 @@ class MainActivity : ComponentActivity() {
                             val temperature = wt9011.tempC
                             MotoInfoCard(
                                 label = "TEMP",
-                                value = temperature?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
+                                value = temperature?.let {
+                                    String.format(Locale.US, "%.1f", it)
+                                } ?: "--",
                                 unit = "°C",
                                 accent = tempAccent,
                                 available = temperature != null,
                                 description = temperature?.let {
-                                    "Temperatura del sensor ${String.format(Locale.US, "%.1f", it)} grados"
+                                    "Temperatura del sensor " +
+                                        "${String.format(Locale.US, "%.1f", it)} grados"
                                 } ?: "Sensor de temperatura sin dato",
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        StateToggleButton(
-                            label = if (quickMode == QuickMode.COCHE) "MODO" else "- M O D O -",
-                            stateLabel = quickMode.label,
-                            on = true,
-                            onColor = StateOnInk,
-                            offColor = StateOnInk,
+                        Column(
                             modifier = Modifier.weight(1f),
-                            enabled = snapshot.phase == SafetyPhase.STOPPED && !criticalSettingsLocked,
-                            accessibilityLabel = "Modo ${quickMode.label}; tocar para cambiar",
-                            onClick = { applyQuickMode(QuickMode.next(quickMode)) }
-                        )
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            StateToggleButton(
+                                label = "MODO",
+                                stateLabel = quickMode.label,
+                                on = true,
+                                onColor = StateOnInk,
+                                offColor = StateOnInk,
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = snapshot.phase == SafetyPhase.STOPPED &&
+                                    !criticalSettingsLocked,
+                                accessibilityLabel = "Modo ${quickMode.label}; tocar para cambiar",
+                                onClick = { applyQuickMode(QuickMode.next(quickMode)) }
+                            )
+                            // Si se corta el sensor con una grabacion en curso,
+                            // el boton sigue visible para poder abrir y detener.
+                            if (quickMode == QuickMode.MOTO &&
+                                (sensorReady || rideRecording.active)
+                            ) {
+                                RideEntryButton(onClick = { screen = AppScreen.RIDES })
+                            }
+                        }
                         if (quickMode == QuickMode.MOTO) {
                             val heading = wt9011.yawDegrees
                             MotoInfoCard(
@@ -703,6 +722,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 )
+                AppScreen.RIDES -> RidesScreen(
+                    modifier = Modifier.fillMaxSize().padding(padding)
+                )
                 AppScreen.INSTRUCTIONS -> InstructionsScreen(
                     modifier = Modifier.fillMaxSize().padding(padding),
                     snapshot = snapshot
@@ -717,6 +739,10 @@ class MainActivity : ComponentActivity() {
                 onOpenInstructions = {
                     showAbout = false
                     screen = AppScreen.INSTRUCTIONS
+                },
+                onOpenRides = {
+                    showAbout = false
+                    screen = AppScreen.RIDES
                 }
             )
         }
@@ -727,6 +753,7 @@ private enum class AppScreen {
     HOME,
     SENSORS,
     SETTINGS,
+    RIDES,
     INSTRUCTIONS
 }
 
@@ -879,6 +906,10 @@ private fun SeguTopBar(
             title = "Configuracion",
             navigation = { TextButton(onClick = onBack) { Text("VOLVER") } }
         )
+        AppScreen.RIDES -> CenteredSeguTopBar(
+            title = "Recorridos",
+            navigation = { TextButton(onClick = onBack) { Text("VOLVER") } }
+        )
         AppScreen.INSTRUCTIONS -> CenteredSeguTopBar(
             title = "Instrucciones",
             navigation = { TextButton(onClick = onBack) { Text("VOLVER") } }
@@ -985,7 +1016,8 @@ private sealed class UpdateState {
 private fun AboutDialog(
     versionLabel: String,
     onDismiss: () -> Unit,
-    onOpenInstructions: () -> Unit
+    onOpenInstructions: () -> Unit,
+    onOpenRides: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1059,6 +1091,10 @@ private fun AboutDialog(
                         AboutRow(
                             R.drawable.ic_help, AboutIconBlueBg, AboutIconBlueFg,
                             "Como usar", "Instrucciones paso a paso", onOpenInstructions
+                        )
+                        AboutRow(
+                            R.drawable.ic_route, AboutIconOrangeBg, AboutIconOrangeFg,
+                            "Recorridos", "Perfil de inclinaciones", onOpenRides
                         )
                         AboutRow(
                             R.drawable.ic_lock, AboutIconOrangeBg, AboutIconOrangeFg,
@@ -1404,6 +1440,9 @@ private fun privacyText(): String = buildString {
     appendLine("Microfono: si activas la voz, el reconocedor del telefono escucha AYUDA y SOCORRO. " +
         "No se graba ni se guarda audio; la barra de nivel solo muestra un numero en pantalla.")
     appendLine()
+    appendLine("Recorridos: si grabas un recorrido, la inclinacion, la velocidad y la distancia se " +
+        "guardan solo en este movil. Puedes compartir el CSV manualmente; no se suben a ningun servidor.")
+    appendLine()
     appendLine("Telegram: si guardas la clave del bot, los avisos se envian a Telegram con esa clave y el numero " +
         "de chat que tu indiques. Sin bot configurado no sale nada de la app.")
     appendLine()
@@ -1416,6 +1455,16 @@ private fun privacyText(): String = buildString {
 private fun historyText(versionLabel: String): String = buildString {
     appendLine("Version instalada: $versionLabel")
     appendLine()
+    appendLine("2.23s - MONITOR OFF ya no desconecta el WT9011: se conserva el perfil MOTO " +
+        "y la vista previa sigue viva. El boton RECORRIDO pasa debajo de MODO y el selector " +
+        "se llama MODO.")
+    appendLine("2.22s - Los recorridos se pueden borrar: BORRAR RECORRIDO en el detalle " +
+        "y BORRAR TODOS LOS RECORRIDOS en la lista, ambos con confirmacion. No se toca " +
+        "una grabacion en curso.")
+    appendLine("2.21s - Nuevo perfil de inclinaciones por recorrido con el WT9011 y la velocidad GPS. " +
+        "Encima de TEMP aparece RECORRIDO solo en MOTO y con el sensor conectado y calibrado. " +
+        "La grabacion es manual, se agrega a 2 Hz y el resultado se ve como mapa de calor " +
+        "velocidad/inclinacion y balance izquierda/derecha. El CSV se queda en el telefono.")
     appendLine("2.20s - En el eje X la flecha y las marcas de maximo/minimo pasan por encima de la " +
         "barra; el valor se desplaza a la derecha para no pisar la barra de audio. La barra X " +
         "queda a 1 dp del cuadro superior.")
@@ -3068,7 +3117,7 @@ private fun InstructionsScreen(
             UsageInstruction(
                 title = "4. Caida, orientacion y sensor de vuelco",
                 text = "Con MODO MOTO, un golpe fuerte deja el aviso en espera 15 s y la pantalla se enciende para que puedas cancelarlo. El SOS salta solo si el movil queda inclinado 55 grados o mas durante 4 s seguidos. Se cancela si vuelve a estar vertical, si el GPS marca 30 km/h o mas (sigues rodando) o si pasan esos 15 s. Si lo desactivas, cualquier golpe empieza la cuenta atras directamente. " +
-                    "El sensor WT9011DCL-BT50 solo aparece y funciona con TIPO DE VEHICULO en MOTO. Si lo tienes montado, entra en Configuracion > Sensores, pulsa BUSCAR, elige WT901BLE67 y CONECTAR. Con la moto vertical y quieta aprende la referencia (CALIBRAR); si esta en la pata de cabra espera a enderezarla. Cuando la inclinacion X/Y supera el umbral ajustable (50-60 grados; 55 por defecto) durante 5 s, abre la misma cuenta atras. Es una condicion independiente: no sustituye a la caida del movil, ni a la voz, ni al SOS manual. Las dos barras junto al SOS llevan la inclinacion: la X va encima, a todo el ancho, con su valor debajo, a la izquierda; la Y sube pegada a la derecha de la X hasta tocarla, con su valor al pie, hacia la izquierda. Verde: correcto; amarillo: faltan 15 grados o menos; rojo: umbral alcanzado. En MODO Moto, la pantalla principal muestra ademas TEMP a la izquierda de - M O D O - (temperatura interna del sensor) y RUMBO a la derecha (rumbo magnetico del sensor con su magnetometro); se enlazan al abrir la pantalla, sin necesidad de arrancar el monitor, para comprobar la conexion."
+                    "El sensor WT9011DCL-BT50 solo aparece y funciona con TIPO DE VEHICULO en MOTO. Si lo tienes montado, entra en Configuracion > Sensores, pulsa BUSCAR, elige WT901BLE67 y CONECTAR. Con la moto vertical y quieta aprende la referencia (CALIBRAR); si esta en la pata de cabra espera a enderezarla. Cuando la inclinacion X/Y supera el umbral ajustable (50-60 grados; 55 por defecto) durante 5 s, abre la misma cuenta atras. Es una condicion independiente: no sustituye a la caida del movil, ni a la voz, ni al SOS manual. Las dos barras junto al SOS llevan la inclinacion: la X va encima, a todo el ancho, con su valor debajo, a la izquierda; la Y sube pegada a la derecha de la X hasta tocarla, con su valor al pie, hacia la izquierda. Verde: correcto; amarillo: faltan 15 grados o menos; rojo: umbral alcanzado. En MODO Moto, la pantalla principal muestra ademas TEMP a la izquierda de MODO (temperatura interna del sensor) y RUMBO a la derecha (rumbo magnetico del sensor con su magnetometro); se enlazan al abrir la pantalla, sin necesidad de arrancar el monitor, para comprobar la conexion. Con el sensor conectado y calibrado aparece debajo de MODO el boton RECORRIDO: abre el perfil de inclinaciones por recorrido, con mapa de calor de velocidad e inclinacion. La grabacion es manual y el CSV se queda en el telefono."
             )
         }
         item {

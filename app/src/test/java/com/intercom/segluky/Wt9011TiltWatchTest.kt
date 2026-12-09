@@ -57,6 +57,18 @@ class Wt9011TiltWatchTest {
     }
 
     @Test
+    fun relativeLeanSubtractsTheCalibrationBaseline() {
+        val watch = Wt9011TiltWatch()
+        val calibrated = feed(watch, 5f, 0L, 3_200L)
+        assertTrue(calibrated.calibrated)
+        assertEquals(0f, calibrated.leanXDegrees ?: -1f, 0.3f)
+
+        val leaning = feed(watch, 25f, 3_220L, 1_200L)
+        assertEquals(-20f, leaning.leanXDegrees ?: 0f, 1.5f)
+        assertEquals(20f, leaning.tiltDegrees ?: 0f, 1.5f)
+    }
+
+    @Test
     fun doesNotCalibrateWithTheBikeOnTheSideStand() {
         val watch = Wt9011TiltWatch()
         val reading = feed(watch, 15f, 0L, 4_000L)

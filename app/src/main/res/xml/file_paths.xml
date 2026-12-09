@@ -2,4 +2,6 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <external-files-path name="calibracion" path="calibracion/" />
     <files-path name="calibracion_internal" path="calibracion/" />
+    <external-files-path name="recorridos" path="recorridos/" />
+    <files-path name="recorridos_internal" path="recorridos/" />
 </paths>

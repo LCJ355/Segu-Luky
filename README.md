@@ -41,6 +41,18 @@ key; InterCOM is a separate app reached only through its exported bridge (see
   the panel beside `MODO` shows its internal temperature (register `0x40`,
   polled over BLE) and its own magnetic heading (Z angle in 9-axis mode). If the
   saved sensor fails twice, the app stops retrying and offers `BUSCAR OTRO`.
+### Ride profile (X axis + GPS speed)
+
+With `TIPO DE VEHICULO` set to MOTO and the WT9011 connected and calibrated, a
+`RECORRIDO` button appears below `MODO`. It opens the local ride history. The
+recording is manual (GRABAR / DETENER), aggregates the lean angle to 2 Hz, and
+requests GPS at 1 Hz only while recording. The detail screen shows a speed x
+lean heatmap whose colour is time, plus the left/right balance and summary.
+Stops below 3 km/h do not enter the profile. Each ride leaves a CSV in the app's
+private folder and a summary JSON for the list; the CSV can be shared manually.
+There is no cloud, account or automatic upload. This profile does not change the
+55 degree rollover threshold or the SOS path.
+
 - The hit threshold is **not** the slider value alone: `AdaptiveSensitivity`
   learns each device's rest noise, normal riding level and measured sample rate,
   and derives an effective threshold that is always shown on screen. A short

@@ -1,0 +1,156 @@
+package com.intercom.segluky
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+
+/** Una muestra agregada del recorrido. [elapsedMs] es relativo al inicio. */
+data class RideBucket(
+    val elapsedMs: Long,
+    val leanDeg: Float,
+    val speedKmh: Float?
+)
+
+/**
+ * Resumen de un recorrido. La inclinacion positiva es derecha y la negativa
+ * izquierda, igual que la barra X de la pantalla principal.
+ *
+ * [heatmap] tiene [RideHeatmap.CELLS] valores en segundos. El indice se calcula
+ * con [RideHeatmap.cellIndex]: bandas de 20 km/h en horizontal y de 7,5 grados
+ * en vertical.
+ */
+data class RideSummary(
+    val id: String,
+    val startedAtWallMs: Long,
+    val endedAtWallMs: Long,
+    val durationMs: Long,
+    val movingTimeMs: Long,
+    val distanceM: Double,
+    val maxLeanLeftDeg: Float,
+    val maxLeanRightDeg: Float,
+    val p90LeanDeg: Float,
+    val timeOver20Ms: Long,
+    val timeOver30Ms: Long,
+    val leftTimeMs: Long,
+    val rightTimeMs: Long,
+    val sampleCount: Int,
+    val avgSpeedKmh: Float,
+    val maxSpeedKmh: Float,
+    val gaps: Int,
+    val heatmap: List<Float> = List(RideHeatmap.CELLS) { 0f }
+) {
+    val hasMovingData: Boolean get() = movingTimeMs > 0L
+    val totalLeanTimeMs: Long get() = leftTimeMs + rightTimeMs
+    val leftPercent: Int
+        get() = if (totalLeanTimeMs <= 0L) 0 else ((leftTimeMs * 100L) / totalLeanTimeMs).toInt()
+    val rightPercent: Int
+        get() = if (totalLeanTimeMs <= 0L) 0 else 100 - leftPercent
+    val maxLeanDeg: Float get() = maxOf(maxLeanLeftDeg, maxLeanRightDeg)
+}
+
+/** Geometria fija del mapa de calor: 7 bandas de velocidad x 6 de inclinacion. */
+object RideHeatmap {
+    const val SPEED_BINS = 7
+    const val LEAN_BINS = 6
+    const val CELLS = SPEED_BINS * LEAN_BINS
+    const val SPEED_STEP_KMH = 20f
+    const val LEAN_STEP_DEG = 7.5f
+
+    /** Indice de la celda, con la fila 0 abajo (0-7,5 grados). */
+    fun cellIndex(leanDeg: Float, speedKmh: Float): Int {
+        val leanBin = (kotlin.math.abs(leanDeg) / LEAN_STEP_DEG).toInt()
+            .coerceIn(0, LEAN_BINS - 1)
+        val speedBin = (speedKmh / SPEED_STEP_KMH).toInt()
+            .coerceIn(0, SPEED_BINS - 1)
+        return leanBin * SPEED_BINS + speedBin
+    }
+
+    fun speedLabel(bin: Int): String = when (bin) {
+        0 -> "0"
+        1 -> "20"
+        2 -> "40"
+        3 -> "60"
+        4 -> "80"
+        5 -> "100"
+        else -> "120"
+    }
+
+    /** Etiquetas de las lineas horizontales del mapa (no de cada celda). */
+    fun leanLabel(bin: Int): String = when (bin) {
+        5 -> "45°"
+        3 -> "30°"
+        1 -> "15°"
+        0 -> "0°"
+        else -> ""
+    }
+}
+
+/** Codificacion del CSV que se comparte; las filas se escriben a 2 Hz. */
+object RideCsv {
+    const val HEADER = "t_ms,lean_deg,speed_kmh"
+
+    fun row(bucket: RideBucket): String {
+        val lean = String.format(Locale.US, "%.3f", bucket.leanDeg)
+        val speed = bucket.speedKmh?.let { String.format(Locale.US, "%.2f", it) } ?: ""
+        return "${bucket.elapsedMs},$lean,$speed"
+    }
+}
+
+/** JSON local del resumen; el CSV completo se guarda aparte. */
+object RideSummaryJson {
+    private const val SCHEMA = 1
+
+    fun encode(summary: RideSummary): String {
+        val heatmap = JSONArray()
+        summary.heatmap.forEach { heatmap.put(it.toDouble()) }
+        return JSONObject()
+            .put("schema", SCHEMA)
+            .put("id", summary.id)
+            .put("started_at_wall_ms", summary.startedAtWallMs)
+            .put("ended_at_wall_ms", summary.endedAtWallMs)
+            .put("duration_ms", summary.durationMs)
+            .put("moving_time_ms", summary.movingTimeMs)
+            .put("distance_m", summary.distanceM)
+            .put("max_lean_left_deg", summary.maxLeanLeftDeg.toDouble())
+            .put("max_lean_right_deg", summary.maxLeanRightDeg.toDouble())
+            .put("p90_lean_deg", summary.p90LeanDeg.toDouble())
+            .put("time_over_20_ms", summary.timeOver20Ms)
+            .put("time_over_30_ms", summary.timeOver30Ms)
+            .put("left_time_ms", summary.leftTimeMs)
+            .put("right_time_ms", summary.rightTimeMs)
+            .put("sample_count", summary.sampleCount)
+            .put("avg_speed_kmh", summary.avgSpeedKmh.toDouble())
+            .put("max_speed_kmh", summary.maxSpeedKmh.toDouble())
+            .put("gaps", summary.gaps)
+            .put("heatmap", heatmap)
+            .toString()
+    }
+
+    fun decode(text: String): RideSummary? = runCatching {
+        val json = JSONObject(text)
+        val heatmapJson = json.optJSONArray("heatmap")
+        val heatmap = List(RideHeatmap.CELLS) { index ->
+            heatmapJson?.optDouble(index, 0.0)?.toFloat() ?: 0f
+        }
+        RideSummary(
+            id = json.getString("id"),
+            startedAtWallMs = json.getLong("started_at_wall_ms"),
+            endedAtWallMs = json.getLong("ended_at_wall_ms"),
+            durationMs = json.getLong("duration_ms"),
+            movingTimeMs = json.getLong("moving_time_ms"),
+            distanceM = json.optDouble("distance_m", 0.0),
+            maxLeanLeftDeg = json.optDouble("max_lean_left_deg", 0.0).toFloat(),
+            maxLeanRightDeg = json.optDouble("max_lean_right_deg", 0.0).toFloat(),
+            p90LeanDeg = json.optDouble("p90_lean_deg", 0.0).toFloat(),
+            timeOver20Ms = json.optLong("time_over_20_ms", 0L),
+            timeOver30Ms = json.optLong("time_over_30_ms", 0L),
+            leftTimeMs = json.optLong("left_time_ms", 0L),
+            rightTimeMs = json.optLong("right_time_ms", 0L),
+            sampleCount = json.optInt("sample_count", 0),
+            avgSpeedKmh = json.optDouble("avg_speed_kmh", 0.0).toFloat(),
+            maxSpeedKmh = json.optDouble("max_speed_kmh", 0.0).toFloat(),
+            gaps = json.optInt("gaps", 0),
+            heatmap = heatmap
+        )
+    }.getOrNull()
+}
