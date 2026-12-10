@@ -44,6 +44,11 @@ data class RideSummary(
     val avgSpeedKmh: Float,
     val maxSpeedKmh: Float,
     val gaps: Int,
+    /**
+     * True si el recorrido se cerro solo 30 s despues de lanzar un SOS, para
+     * distinguirlo de un DETENER manual.
+     */
+    val closedBySos: Boolean = false,
     val heatmap: List<Float> = List(RideHeatmap.CELLS) { 0f },
     /** Serie temporal reducida (una muestra cada 5 s) para la grafica. */
     val chart: List<RideChartPoint> = emptyList()
@@ -143,6 +148,7 @@ object RideSummaryJson {
             .put("avg_speed_kmh", summary.avgSpeedKmh.toDouble())
             .put("max_speed_kmh", summary.maxSpeedKmh.toDouble())
             .put("gaps", summary.gaps)
+            .put("closed_by_sos", summary.closedBySos)
             .put("heatmap", heatmap)
             .put("chart", chart)
             .toString()
@@ -196,6 +202,7 @@ object RideSummaryJson {
             avgSpeedKmh = json.optDouble("avg_speed_kmh", 0.0).toFloat(),
             maxSpeedKmh = json.optDouble("max_speed_kmh", 0.0).toFloat(),
             gaps = json.optInt("gaps", 0),
+            closedBySos = json.optBoolean("closed_by_sos", false),
             heatmap = heatmap,
             chart = chart
         )

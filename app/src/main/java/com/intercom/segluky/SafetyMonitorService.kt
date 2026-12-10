@@ -115,6 +115,15 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
     private var callPlacedAt: Long? = null
     private var dispatchInProgress = false
     private var dispatchWatchdogStartedAt: Long? = null
+    /** Instante de inicio del recorrido que se cerrara 30 s despues de lanzar el SOS. */
+    private var rideStopAtSosStartedAt: Long? = null
+    private val stopRideAfterSos = Runnable {
+        val expectedStart = rideStopAtSosStartedAt ?: return@Runnable
+        rideStopAtSosStartedAt = null
+        val currentStart = RideRecorder.state.value.startedAtElapsedMs
+        if (!RideRecorder.isRecording || currentStart != expectedStart) return@Runnable
+        stopRideRecording(closedBySos = true)
+    }
     private var exactAlarmFallbackLogged = false
     /** Un solo hilo de entrega a la vez: la cola del bot de Telegram es compartida. */
     private val telegramWorkerRunning = AtomicBoolean(false)
@@ -470,6 +479,7 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
         }
         stopTicker()
         window.removeCallbacksAndMessages(null)
+        rideStopAtSosStartedAt = null
         if (RideRecorder.isRecording) {
             RideRecorder.stop()
         }
@@ -572,6 +582,8 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
             refuseRide("Recorrido no iniciado: no se pudo abrir el CSV")
             return
         }
+        window.removeCallbacks(stopRideAfterSos)
+        rideStopAtSosStartedAt = null
         restartLocationUpdates()
         updateNotification(force = true)
         SafetyStateStore.log("Recorrido iniciado")
@@ -592,16 +604,53 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
         }
     }
 
-    private fun stopRideRecording() {
-        RideRecorder.stop()
-        if (monitoringEnabled) restartLocationUpdates()
+    private fun stopRideRecording(closedBySos: Boolean = false) {
+        window.removeCallbacks(stopRideAfterSos)
+        rideStopAtSosStartedAt = null
+        RideRecorder.stop(closedBySos)
+        // Tras un SOS no hace falta reenganchar los proveedores: basta con
+        // devolver el intervalo normal, salvo que ya haya otro evento de
+        // seguridad en curso.
+        if (monitoringEnabled) {
+            if (closedBySos) {
+                val phase = detector.currentPhase
+                val emergency = phase == SafetyPhase.COUNTDOWN ||
+                    phase == SafetyPhase.VALIDATING ||
+                    phase == SafetyPhase.FALL_CANDIDATE
+                if (!emergency) restoreLocationInterval()
+            } else {
+                restartLocationUpdates()
+            }
+        }
         updateNotification(force = true)
         val error = RideRecorder.state.value.error
         if (error.isNullOrBlank()) {
-            SafetyStateStore.log("Recorrido guardado")
+            SafetyStateStore.log(
+                if (closedBySos) {
+                    "SOS: recorrido guardado 30 s despues del aviso"
+                } else {
+                    "Recorrido guardado"
+                }
+            )
         } else {
             SafetyStateStore.log("Recorrido: $error")
         }
+    }
+
+    /**
+     * Cierra el recorrido 30 s despues de que termina la cuenta atras y el SOS
+     * empieza a avisar. Si la cuenta atras se cancela antes, no se programa y la
+     * grabacion sigue. El retraso deja en el CSV el golpe y lo que ocurre justo
+     * despues, sin alargar la grafica con la moto ya parada.
+     */
+    private fun scheduleRideStopAfterSos() {
+        window.removeCallbacks(stopRideAfterSos)
+        rideStopAtSosStartedAt = null
+        if (!RideRecorder.isRecording) return
+        val startedAt = RideRecorder.state.value.startedAtElapsedMs ?: return
+        rideStopAtSosStartedAt = startedAt
+        window.postDelayed(stopRideAfterSos, RIDE_STOP_AFTER_SOS_MS)
+        SafetyStateStore.log("SOS lanzado; el recorrido se cerrara en 30 s")
     }
 
     /**
@@ -1469,6 +1518,7 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
             finishProtocolState()
             return
         }
+        scheduleRideStopAfterSos()
 
         val contacts = contactsRepository.load()
         // Aviso de voz InterCOM: a los demas motoristas del grupo (si InterCOM esta
@@ -2725,6 +2775,8 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
         countdownReason = ""
         activeEventId = null
         nextBeepAt = null
+        window.removeCallbacks(stopRideAfterSos)
+        rideStopAtSosStartedAt = null
         releaseCountdownWakeLock()
         wakeScreenController.release()
         cancelSosAlarm()
@@ -2762,6 +2814,8 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
     }
 
     private fun stopMonitoringAndService() {
+        window.removeCallbacks(stopRideAfterSos)
+        rideStopAtSosStartedAt = null
         if (RideRecorder.isRecording) {
             RideRecorder.stop()
         }
@@ -3545,6 +3599,8 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
         private const val NOTIFICATION_ID = 1001
         private const val EMERGENCY_ALERT_NOTIFICATION_ID = 1002
         private const val COUNTDOWN_MS = 30_000L
+        /** Tras lanzar el SOS se deja grabar 30 s mas y se cierra el recorrido. */
+        private const val RIDE_STOP_AFTER_SOS_MS = 30_000L
         private const val FIRST_BEEP_REMAINING_MS = 20_000L
         private const val WAKE_LOCK_GRACE_MS = 5_000L
         private const val TICK_COUNTDOWN_INTERVAL_MS = 100L

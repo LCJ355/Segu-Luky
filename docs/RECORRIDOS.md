@@ -20,7 +20,7 @@ oculta; una grabacion en curso se puede detener desde la pantalla de recorridos.
 1. Entra en `RECORRIDO`.
 2. Pulsa `GRABAR RECORRIDO`. La grabacion es manual.
 3. Al terminar, pulsa `DETENER RECORRIDO`.
-4. Abre el recorrido en la lista para ver el resumen y el mapa de calor.
+4. Abre el recorrido en la lista para ver el resumen y la grafica temporal.
 5. `COMPARTIR CSV` abre el selector de Android; el archivo no sale solo.
 
 ## Que se guarda
@@ -39,25 +39,19 @@ t_ms,lean_deg,speed_kmh
 
 Junto al CSV se guarda un JSON con el resumen que alimenta la lista: duracion,
 tiempo en movimiento, distancia, maximos izquierda/derecha, p90, tiempo por
-encima de 20 y 30 grados, balance, velocidad media/maxima, huecos y las 42 celdas
-del mapa de calor.
+encima de 20 y 30 grados, balance, velocidad media/maxima, huecos y la serie
+temporal reducida (una muestra cada 5 s) para la grafica.
+
+Solo entra en las estadisticas el tiempo en movimiento (velocidad >= 3 km/h).
+Las paradas, los semaforos y la pata de cabra no ensucian el perfil. La grafica
+no inventa datos durante un hueco del sensor: el hueco se cuenta aparte.
 
 Los archivos viven en la carpeta privada de la app (`recorridos/`) y se pueden
 borrar desde la app o al desinstalarla.
 
-## Mapa de calor
-
-- Horizontal: bandas de 20 km/h (0-20, 20-40, ... 120+).
-- Vertical: bandas de 7,5 grados (0-7,5, ... 37,5-45).
-- Color: tiempo pasado en esa zona.
-
-Solo entra el tiempo en movimiento (velocidad >= 3 km/h). Las paradas, los
-semaforos y la pata de cabra no ensucian el perfil. La grafica no inventa datos
-durante un hueco del sensor: el hueco se cuenta aparte.
-
 ## Grafica temporal
 
-Debajo del mapa de calor, el detalle incluye una grafica del recorrido:
+En el detalle, debajo de las metricas, aparece la grafica del recorrido:
 
 - Horizontal: tiempo.
 - Vertical: inclinacion, con escala fija de **±30°**. El **0 queda en el centro**;
@@ -73,6 +67,20 @@ arrastrando se mueve la zona visible; `VER TODO` vuelve a la ruta completa.
 La serie se guarda en el JSON resumido con una muestra cada 5 segundos. Los
 recorridos antiguos sin serie muestran "Sin datos de evolucion".
 
+## Cierre automatico tras un SOS
+
+Si la cuenta atras del SOS termina y el aviso empieza a salir, el recorrido se
+cierra solo **30 segundos despues**:
+
+- La cuenta atras dura 30 s; el cierre ocurre 30 s despues de que termine, no
+  del golpe.
+- Si la cuenta atras se cancela, la grabacion continua.
+- Solo se cierra el recorrido: el monitor, el SOS y el seguimiento de ubicacion
+  siguen funcionando.
+- El resumen se marca con `closed_by_sos` y en el historial aparece un aviso
+  rojo `SOS`, para distinguirlo de un DETENER manual.
+- El GPS vuelve a su intervalo normal de vigilancia; el seguimiento de la
+  ubicacion del SOS sigue recibiendo los fixes que lleguen.
 ## Borrar recorridos
 
 - En el detalle: `BORRAR RECORRIDO` pide confirmacion y elimina el CSV y el JSON

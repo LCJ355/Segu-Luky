@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.27s (versionCode 114)
+
+### Cierre automatico del recorrido tras un SOS
+
+- Si la cuenta atras termina y el SOS empieza a avisar, el recorrido se cierra
+  solo **30 s despues**. Si la cuenta atras se cancela, la grabacion continua.
+- Solo se detiene la grabacion: el monitor, el SOS y el seguimiento de ubicacion
+  siguen funcionando igual.
+- El resumen guarda `closed_by_sos` y el historial marca el recorrido con `SOS`.
+- 317 pruebas y `lintDebug` sin errores.
+
 ## 2.26s (versionCode 113)
 
 ### Grafica unica con velocidad en puntos y zoom

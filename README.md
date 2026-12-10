@@ -52,6 +52,10 @@ the same colour bands as the bars, speed points and pinch zoom, plus the
 left/right balance and summary.
 Stops below 3 km/h do not enter the profile. Each ride leaves a CSV in the app's
 private folder and a summary JSON for the list; the CSV can be shared manually.
+If a countdown completes and the SOS starts notifying, the ride keeps recording
+for 30 more seconds and then closes itself; cancelling the countdown leaves the
+ride running. It only stops the recording: monitoring, the SOS and the location
+follow-up continue.
 There is no cloud, account or automatic upload. This profile does not change the
 55 degree rollover threshold or the SOS path.
 

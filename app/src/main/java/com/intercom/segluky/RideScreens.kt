@@ -369,7 +369,7 @@ private fun RideControlCard(
                 sensor.status == Wt9011Status.NO_DATA ->
                     "El sensor está conectado pero no llegan datos; revisa el enlace."
                 snapshot.speedKmh == null ->
-                    "WT9011 listo · GPS sin velocidad; el mapa de calor quedará vacío."
+                    "WT9011 listo · GPS sin velocidad; la gráfica quedará sin puntos."
                 else -> "WT9011 listo · inclinación y velocidad GPS."
             }
             Text(
@@ -449,7 +449,7 @@ private fun RideControlCard(
             }
             if (recording.active && snapshot.speedKmh == null) {
                 Text(
-                    text = "Sin velocidad GPS: el mapa de calor quedará vacío hasta que haya cobertura.",
+                    text = "Sin velocidad GPS: la gráfica quedará sin puntos hasta que haya cobertura.",
                     color = MaterialTheme.colorScheme.error,
                     fontSize = 10.sp
                 )
@@ -555,12 +555,25 @@ private fun RideCard(summary: RideSummary, onClick: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.9.sp
                 )
-                Text(
-                    formatClock(summary.durationMs),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (summary.closedBySos) {
+                        Text(
+                            "SOS",
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                    Text(
+                        formatClock(summary.durationMs),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -665,6 +678,14 @@ private fun RideDetailScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp
                 )
+                if (summary.closedBySos) {
+                    Text(
+                        "Cerrado automáticamente 30 s después del SOS",
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
         item {

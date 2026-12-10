@@ -104,7 +104,11 @@ class RideProfileAccumulator(
      * Cierra el ultimo bloque y devuelve el resumen. [endedAtWallMs] es la hora
      * de pared para el historial; [nowElapsedMs] marca el final real.
      */
-    fun finish(endedAtWallMs: Long, nowElapsedMs: Long): RideSummary {
+    fun finish(
+        endedAtWallMs: Long,
+        nowElapsedMs: Long,
+        closedBySos: Boolean = false
+    ): RideSummary {
         val end = nowElapsedMs.coerceAtLeast(startedAtElapsedMs)
         if (bucketMaxLeanDeg != null) {
             finalizeBucket(end)
@@ -138,6 +142,7 @@ class RideProfileAccumulator(
             avgSpeedKmh = avgSpeed,
             maxSpeedKmh = maxSpeedKmh,
             gaps = gaps,
+            closedBySos = closedBySos,
             heatmap = heatmap.toList(),
             chart = chartPoints.toList()
         )

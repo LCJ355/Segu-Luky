@@ -1,7 +1,9 @@
 package com.intercom.segluky
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RideSummaryJsonTest {
@@ -55,6 +57,7 @@ class RideSummaryJsonTest {
         assertEquals(original.avgSpeedKmh, decoded.avgSpeedKmh, 0.01f)
         assertEquals(original.maxSpeedKmh, decoded.maxSpeedKmh, 0.01f)
         assertEquals(original.gaps, decoded.gaps)
+        assertEquals(original.closedBySos, decoded.closedBySos)
         assertEquals(original.heatmap, decoded.heatmap)
         assertEquals(original.chart, decoded.chart)
     }
@@ -70,6 +73,15 @@ class RideSummaryJsonTest {
         assertEquals(RideHeatmap.CELLS, requireNotNull(decoded).heatmap.size)
         assertEquals(0f, decoded.heatmap.sum(), 0.001f)
         assertEquals(emptyList<RideChartPoint>(), decoded.chart)
+        assertFalse(decoded.closedBySos)
+    }
+
+    @Test
+    fun roundTripsTheAutomaticCloseAfterSos() {
+        val original = summary().copy(closedBySos = true)
+        val decoded = RideSummaryJson.decode(RideSummaryJson.encode(original))
+        assertNotNull(decoded)
+        assertTrue(requireNotNull(decoded).closedBySos)
     }
 
     @Test

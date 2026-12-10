@@ -109,14 +109,14 @@ object RideRecorder {
     }
 
     /** Cierra el CSV y guarda el resumen JSON. Se puede llamar dos veces. */
-    fun stop() {
+    fun stop(closedBySos: Boolean = false) {
         val current = session ?: return
         val endedAtWallMs = System.currentTimeMillis()
         val nowElapsedMs = SystemClock.elapsedRealtime()
         // El ultimo bloque se cierra dentro de finish() y pasa por onBucket:
         // la sesion sigue viva hasta que termine para no perder esa fila.
         val summary = runCatching {
-            current.accumulator.finish(endedAtWallMs, nowElapsedMs)
+            current.accumulator.finish(endedAtWallMs, nowElapsedMs, closedBySos)
         }.getOrNull()
         session = null
         val writeFailed = runCatching {
