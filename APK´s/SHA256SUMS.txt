@@ -12,6 +12,7 @@ Comprobar un archivo descargado:
 
 Un SHA-256 distinto significa que el archivo no es el publicado.
 
+a504da856f29430bbf5dded1f00bd696950b2e2ec88fdaf7efd537dc6b2a2828  Segu-Luky-2.27s.apk  (5313224 bytes)
 2803ef741ccdd76bafa1ea1090669e7aaceefe118cb26bc6bb1f5144814ee279  Segu-Luky-2.26s.apk  (5311776 bytes)
 97bb409608895a99197495d4eec4272bac47f044ffa7d136c0709f7ca2309c7f  Segu-Luky-2.23s.apk  (5297228 bytes)
 165e2dc8c92d1c9e95092ad1f96166db8b56c56d22fc804cfec5129de3ece836  Segu-Luky-2.20s.apk  (5213016 bytes)
