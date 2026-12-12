@@ -1,8 +1,8 @@
 ﻿APKs Y MAPPINGS RETIRADOS DEL ARBOL - Segu-Luky
 =================================================
 
-Fecha: 25/11/2026 (actualizado el 06/12/2026 con la retirada de la 2.17s)
-Motivo: conservar solo la version actual y las dos anteriores en APK´s/.
+Fecha: 25/11/2026 (actualizado el 12/12/2026: solo queda la version actual, 2.27s)
+Motivo: conservar solo la version actual en APK´s/; el resto va al historial.
 Estas versiones siguen en el historial de git y, si tienen tag, se pueden
 reconstruir desde el codigo. Los SHA-256 permiten verificar una copia que se
 recupere del historial.
@@ -44,6 +44,11 @@ Segu-Luky-2.14s.apk                                        ca771602ddc29d16975d8
 Segu-Luky-2.15s.apk                                        2bf2d13c0d39ceee1cac4bd09536ebc7b688a5575c0cba8d562a951d0582a690  5708891 si
 Segu-Luky-2.16s.apk                                        9736e2eb3244f1d5d87d1200a6506086adc4d0d29eb24bbb93fc15168ecb6feb  5709155 si
 Segu-Luky-2.17s.apk                                        95deb1fd60a666bf07b382fa2a386e625f3f3439d298dad6498d7f59aff86516  5709451 si
+Segu-Luky-2.18s.apk                                        361361b5e55f7c4d63d482082cb3d0ee805379a2b4b40b538ab001904005e2ba  5709879 no (solo historial)
+Segu-Luky-2.19s.apk                                        32b8a4ff012e940cc64fc6f1590fde811192b16cfd97b431c6bc8cbef28023dd  5212952 no (solo historial)
+Segu-Luky-2.20s.apk                                        165e2dc8c92d1c9e95092ad1f96166db8b56c56d22fc804cfec5129de3ece836  5213016 si
+Segu-Luky-2.23s.apk                                        97bb409608895a99197495d4eec4272bac47f044ffa7d136c0709f7ca2309c7f  5297228 si
+Segu-Luky-2.26s.apk                                        2803ef741ccdd76bafa1ea1090669e7aaceefe118cb26bc6bb1f5144814ee279  5311776 si
 
 Mappings retirados (mismo historial):
   Segu-Luky-1.82s-mapping.txt.gz
@@ -82,6 +87,11 @@ Mappings retirados (mismo historial):
   Segu-Luky-2.15s-mapping.txt.gz
   Segu-Luky-2.16s-mapping.txt.gz
   Segu-Luky-2.17s-mapping.txt.gz
+  Segu-Luky-2.18s-mapping.txt.gz
+  Segu-Luky-2.19s-mapping.txt.gz
+  Segu-Luky-2.20s-mapping.txt.gz
+  Segu-Luky-2.23s-mapping.txt.gz
+  Segu-Luky-2.26s-mapping.txt.gz
 
-Los APKs 1.88s, 1.89s, 1.91s y 1.92s no tienen tag; su binario sigue en los
+Los APKs 1.88s, 1.89s, 1.91s, 1.92s, 2.18s y 2.19s no tienen tag; su binario sigue en los
 commits antiguos del historial. Las demas versiones tienen tag.
