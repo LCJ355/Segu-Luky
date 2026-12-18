@@ -26,6 +26,7 @@ class RideProfileAccumulator(
 ) {
     private var bucketStartElapsedMs: Long? = null
     private var bucketMaxLeanDeg: Float? = null
+    private var bucketMaxPitchDeg: Float? = null
     private var lastLeanAtElapsedMs: Long? = null
     private var lastSpeedKmh: Float? = null
     private var lastSpeedAtElapsedMs: Long? = null
@@ -47,6 +48,8 @@ class RideProfileAccumulator(
     private var gaps = 0
     private val chartPoints = ArrayList<RideChartPoint>(256)
     private var nextChartAtMs = 0L
+    private var startLocation: RideGeoPoint? = null
+    private var endLocation: RideGeoPoint? = null
 
     /** Velocidad GPS. Se guarda la ultima aunque el bloque aun no haya cerrado. */
     fun onSpeed(timestampMs: Long, speedKmh: Float) {
@@ -62,10 +65,25 @@ class RideProfileAccumulator(
         distanceM += deltaMeters
     }
 
-    /** Muestra de inclinacion del WT9011, con signo (positivo = derecha). */
-    fun onLean(timestampMs: Long, leanDeg: Float) {
+    /**
+     * Fix GPS valido durante la grabacion. El primero queda como inicio y el
+     * ultimo como fin; los recorridos sin GPS se quedan sin coordenadas.
+     */
+    fun onLocation(latitude: Double, longitude: Double) {
+        val point = RideGeoPoint(latitude, longitude)
+        if (!point.isValid) return
+        if (startLocation == null) startLocation = point
+        endLocation = point
+    }
+
+    /**
+     * Muestra de inclinacion lateral (positivo = derecha) y cabeceo/culeo
+     * ([pitchDeg], eje Y de la pantalla) del WT9011.
+     */
+    fun onLean(timestampMs: Long, leanDeg: Float, pitchDeg: Float? = null) {
         if (!timestampMs.isFiniteTimestamp()) return
         if (!leanDeg.isFinite() || abs(leanDeg) > maxValidLeanDeg) return
+        val validPitch = pitchDeg?.takeIf { it.isFinite() && abs(it) <= maxValidLeanDeg }
         val start = bucketStartElapsedMs
         if (start != null && timestampMs < start) return
 
@@ -79,6 +97,7 @@ class RideProfileAccumulator(
             }
             bucketStartElapsedMs = null
             bucketMaxLeanDeg = null
+            bucketMaxPitchDeg = null
         }
 
         if (bucketStartElapsedMs == null) {
@@ -91,11 +110,16 @@ class RideProfileAccumulator(
             }
             bucketStartElapsedMs = timestampMs
             bucketMaxLeanDeg = null
+            bucketMaxPitchDeg = null
         }
 
         val currentMax = bucketMaxLeanDeg
         if (currentMax == null || abs(leanDeg) > abs(currentMax)) {
             bucketMaxLeanDeg = leanDeg
+        }
+        val currentPitch = bucketMaxPitchDeg
+        if (validPitch != null && (currentPitch == null || abs(validPitch) > abs(currentPitch))) {
+            bucketMaxPitchDeg = validPitch
         }
         lastLeanAtElapsedMs = timestampMs
     }
@@ -144,7 +168,9 @@ class RideProfileAccumulator(
             gaps = gaps,
             closedBySos = closedBySos,
             heatmap = heatmap.toList(),
-            chart = chartPoints.toList()
+            chart = chartPoints.toList(),
+            startLocation = startLocation,
+            endLocation = endLocation
         )
     }
 
@@ -156,7 +182,13 @@ class RideProfileAccumulator(
             candidate.isFinite() && endElapsedMs - speedTimestamp in 0..speedMaxAgeMs
         }
         val elapsed = (start - startedAtElapsedMs).coerceAtLeast(0L)
-        val bucket = RideBucket(elapsedMs = elapsed, leanDeg = lean, speedKmh = speed)
+        val pitch = bucketMaxPitchDeg
+        val bucket = RideBucket(
+            elapsedMs = elapsed,
+            leanDeg = lean,
+            speedKmh = speed,
+            pitchDeg = pitch
+        )
         totalBuckets++
         if (speed != null && speed >= minMovingSpeedKmh) {
             movingBuckets++
@@ -177,7 +209,7 @@ class RideProfileAccumulator(
             if (speed > maxSpeedKmh) maxSpeedKmh = speed
         }
         if (elapsed >= nextChartAtMs) {
-            chartPoints.add(RideChartPoint(elapsed, lean, speed))
+            chartPoints.add(RideChartPoint(elapsed, lean, speed, pitch))
             nextChartAtMs = elapsed + CHART_PERIOD_MS
         }
         onBucket(bucket)

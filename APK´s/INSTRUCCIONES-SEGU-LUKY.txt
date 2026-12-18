@@ -1,4 +1,4 @@
-SEGU-LUKY V-2.20s - INSTRUCCIONES DE INSTALACION Y USO
+SEGU-LUKY V-2.42s - INSTRUCCIONES DE INSTALACION Y USO
 ======================================================
 App de seguridad para moto: detecta un posible accidente y avisa a tus
 contactos (SMS, WhatsApp, Telegram y llamadas). Coexiste con InterCOM-Luky
@@ -8,6 +8,19 @@ ESTE APK HACE COSAS REALES: llama, envia mensajes y abre WhatsApp. Antes de
 poner S O S en ON revisa los contactos. Para probar sensores,
 desactivala: la cuenta atras se ejecuta sin avisar a nadie.
 
+
+--------------------------------------------------------------------------
+NOVEDADES 2.42s
+--------------------------------------------------------------------------
+- WT9011: angulos separados (angulo Y = inclinacion lateral, angulo X =
+  cabeceo/culeo). Vuelco lateral a partir del umbral 35-50 grados (50 por
+  defecto) durante 5 s; UMBRAL CABECEO 25-50 grados (50 por defecto) solo
+  muestra CABECEO PELIGROSO, sin SOS.
+- Reconexion periodica del sensor con MONITOR ON o SOS ON; grabacion del
+  recorrido al momento conservando la calibracion si el sensor ya estaba listo.
+- Recorridos: linea azul de velocidad con escala autoajustable, linea
+  discontinua de cabeceo con bandas 0-10/10-20/20+, inicio y fin GPS con
+  VER EN GOOGLE MAPS y COMPARTIR CSV corregido.
 --------------------------------------------------------------------------
 NOVEDADES 2.20s
 --------------------------------------------------------------------------
@@ -347,9 +360,9 @@ NOVEDADES 1.70s
 1) QUE ARCHIVO INSTALAR
 --------------------------------------------------------------------------
 En esta carpeta hay una APK por version. Instala siempre la ultima:
-    Segu-Luky-2.20s.apk        <- version actual
-La 2.18s y la 2.19s se conservan como historico. Las anteriores siguen en los
-tags de git y en el historial; sus hashes estan en HISTORICO-RETIRADO.txt.
+    Segu-Luky-2.42s.apk        <- version actual
+La 2.27s se conserva como historico. Las anteriores siguen en los tags de git
+y en el historial; sus hashes estan en HISTORICO-RETIRADO.txt.
 
 Requiere Android 10 (API 29) o superior. Paquete: com.intercom.segluky.
 Firma propia: se puede instalar junto a InterCOM-Luky sin conflicto.
@@ -700,4 +713,4 @@ contactos, GPS, bateria y permisos antes de circular. La app no envia datos a
 ningun servidor propio: solo usa la red para Telegram (si lo configuras) y
 para comprobar actualizaciones en GitHub.
 
-Version: V-2.20s (versionCode 107) - paquete com.intercom.segluky.
+Version: V-2.42s (versionCode 129) - paquete com.intercom.segluky.

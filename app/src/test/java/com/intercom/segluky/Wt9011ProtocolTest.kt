@@ -64,8 +64,6 @@ class Wt9011ProtocolTest {
         assertEquals(1, samples.size)
         val sample = samples.first()
         assertEquals(123L, sample.timestampNanos)
-        assertEquals(2.0f, sample.ax, 0.0005f)
-        assertEquals(1.0f, sample.az, 0.0005f)
         assertEquals(250.0f, sample.gx, 0.01f)
         assertEquals(11.25f, sample.angleX, 0.01f)
         assertTrue(sample.fastFrame)
@@ -74,7 +72,7 @@ class Wt9011ProtocolTest {
 
     @Test
     fun toleratesFragmentedNotificationsAndGarbage() {
-        val frame = fastFrame(ax = 0, ay = 0, az = 0x4000)
+        val frame = fastFrame(ax = 0, ay = 0, az = 0, angleX = 0x4000)
         val samples = mutableListOf<Wt9011Sample>()
         val parser = Wt9011Parser()
         parser.feed(byteArrayOf(0x01, 0x02, 0x03) + frame.copyOfRange(0, 7)) { samples += it }
@@ -82,7 +80,7 @@ class Wt9011ProtocolTest {
         parser.feed(frame.copyOfRange(7, frame.size)) { samples += it }
 
         assertEquals(1, samples.size)
-        assertEquals(8.0f, samples.first().az, 0.001f)
+        assertEquals(90.0f, samples.first().angleX, 0.01f)
         assertEquals(3L, parser.droppedBytes)
     }
 
@@ -109,8 +107,6 @@ class Wt9011ProtocolTest {
 
         assertEquals(1, samples.size)
         val sample = samples.first()
-        assertEquals(4.0f, sample.ax, 0.0005f)
-        assertEquals(8.0f, sample.az, 0.0005f)
         assertEquals(250.0f, sample.gx, 0.01f)
         assertEquals(11.25f, sample.angleX, 0.01f)
         assertEquals(5.625f, sample.angleY, 0.01f)

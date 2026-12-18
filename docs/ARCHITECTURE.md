@@ -75,14 +75,24 @@ the normalized message matches exactly.
 - `Wt9011Protocol` y `Wt9011Config` son Kotlin puro y estan cubiertos por
   pruebas JVM: tramas `55 61` de 20 bytes, variante clasica de 11 bytes y plan
   de configuracion a 9 ejes / 50 Hz / mascara `0x07`; el magnetometro da el
-  rumbo del sensor y la inclinacion sigue calculandose con la gravedad.
-- `Wt9011TiltWatch` calcula la inclinacion X/Y contra una referencia aprendida
-  con la moto vertical, con pasa-bajos de gravedad, umbral 35-50 grados, 5 s
-  sostenidos, histeresis y rearme. No usa el magnetometro ni el rumbo.
+  rumbo del sensor. Los ejes de actitud se evaluan por separado, con los mismos
+  ejes que WitMotion: el angulo Y (Pitch) es la inclinacion lateral
+  (`-izquierda/+derecha`) y el angulo X (Roll) el cabeceo/culeo
+  (`+cabeceo/-culeo`). No se combinan X e Y. La trama trae aceleracion bruta,
+  pero el analizador la ignora y no la guarda: solo decodifica giro y angulos,
+  y la tarjeta del sensor muestra X/Y/Z en grados.
+- `Wt9011TiltWatch` aprende la referencia vertical calibrada y evalua cada eje
+  contra su propio umbral (50 por defecto): la inclinacion
+  lateral en valor absoluto durante 5 s dispara el vuelco (`triggered`), con
+  histeresis y rearme; el cabeceo en valor absoluto solo activa `pitchAlert`
+  (`CABECEO PELIGROSO`), sin cuenta atras ni SOS. El giroscopio solo descarta
+  movimiento durante la calibracion. No usa el magnetometro ni el rumbo.
 - `SafetyMonitorService` solo consume el evento de vuelco: comprueba que el
   monitor este activo y que no haya SOS o envio en curso, y llama a
   `AccidentDetector.confirmExternalFall`, que reutiliza la cuenta atras y el
-  protocolo completos. Es una condicion mas, nunca exclusiva.
+  protocolo completos. Es una condicion mas, nunca exclusiva. La alerta de
+  cabeceo no sale del controlador ni del panel: solo se muestra en pantalla y
+  se registra en el historial mientras el monitor esta activo.
 - La temperatura interna se pide aparte, por BLE, con `FF AA 27 40 00` (registro
   `0x40`) cada 5 s; la respuesta `55 71 40` no interfiere con las tramas `0x61`.
   Con el monitor parado, la pantalla de MOTO mantiene el enlace para comprobar
@@ -90,15 +100,23 @@ the normalized message matches exactly.
   El angulo Z del WT9011 crece en sentido antihorario, asi que se invierte para
   que el rumbo suba al girar a la derecha, como en una brujula.
   Ambos datos son informativos y no entran en el detector ni en el SOS.
-- Si el sensor guardado falla dos veces seguidas al conectar, el controlador
-  deja de reintentar (`wanted=false`, `savedDeviceSuspended=true`) y muestra
-  `BUSCAR OTRO`. El contador se reinicia al conectar, al elegir otro sensor, al
-  arrancar el monitor o al cortar.
+- Si se pierde el enlace con el WT9011 o un intento de reconexion falla, la app
+  sigue intentandolo periodicamente **solo con MONITOR ON o SOS ON**: 2 s, 5 s,
+  10 s y luego cada 30 s, sin rendirse. Con ambos interruptores apagados, la
+  vista previa de MOTO puede conectar una vez, pero no insiste si se pierde.
+  Un intento de GATT colgado se corta a los 15 s para pasar al siguiente. Al
+  reconectar recalibra automaticamente y reanuda las muestras. Si el monitor se
+  enciende con el enlace ya activo y calibrado desde la vista previa, conserva
+  esa calibracion para que la grabacion reciba datos al momento.
 - El panel del SOS coloca la barra X horizontal encima del boton y la Y vertical
-  a la derecha. Ambas flechas parten del centro; el eje X se muestra invertido
-  para que siga el lado real. `maxAxisXDegrees`/`minAxisXDegrees` y
+  a la derecha. Ambas flechas parten del centro; la barra X usa el angulo Y del
+  sensor (inclinacion lateral) con el signo de WitMotion (negativo a la
+  izquierda, positivo a la derecha), sin invertirlo, contra el umbral de
+  vuelco; la barra Y usa el angulo X del sensor (`+cabeceo/-culeo`) contra el
+  umbral de cabeceo. `maxAxisXDegrees`/`minAxisXDegrees` y
   `maxAxisYDegrees`/`minAxisYDegrees` guardan los dos extremos desde la ultima
-  calibracion y se marcan con lineas tenues.
+  calibracion y se marcan con lineas tenues. Si se supera el umbral de
+  cabeceo, debajo de las barras aparece la insignia roja `CABECEO PELIGROSO`.
 
 ## Testing
 

@@ -1,5 +1,199 @@
 # Changelog
 
+## 2.42s (versionCode 129)
+
+### Eje X con negativo arriba y eje Y como estaba
+
+- En la grafica del recorrido, la inclinacion lateral (eje X) vuelve a mostrar
+  los valores negativos (izquierda) arriba y los positivos (derecha) abajo.
+- El cabeceo (eje Y) mantiene los positivos (cabeceo) arriba y los negativos
+  (culeo) abajo.
+- 335 pruebas y `lintDebug` sin errores.
+
+## 2.41s (versionCode 128)
+
+### Grafica con positivo arriba
+
+- En la grafica del recorrido, el eje vertical se invierte para la inclinacion
+  lateral y el cabeceo: los valores **positivos (derecha/cabeceo) van arriba** y
+  los **negativos (izquierda/culeo) abajo**, con el 0 en el centro.
+- 335 pruebas y `lintDebug` sin errores.
+
+## 2.40s (versionCode 127)
+
+### Boton VER EN GOOGLE MAPS
+
+- El boton del detalle del recorrido pasa de `COMPARTIR INICIO Y FIN · GOOGLE
+  MAPS` a `VER EN GOOGLE MAPS`; sigue abriendo la ruta entre inicio y fin.
+- 335 pruebas y `lintDebug` sin errores.
+
+## 2.39s (versionCode 126)
+
+### Linea de cabeceo discontinua
+
+- La linea de cabeceo (eje Y) de la grafica del recorrido pasa a ser
+  discontinua para distinguirla de la linea de inclinacion lateral.
+- 335 pruebas y `lintDebug` sin errores.
+
+## 2.38s (versionCode 125)
+
+### Cabeceo (eje Y) en la grafica del recorrido
+
+- La grabacion guarda tambien el cabeceo/culeo (eje Y de la pantalla) a 2 Hz.
+  El CSV anade la columna `pitch_deg` y el JSON guarda `pitch` en cada punto
+  de la grafica.
+- La grafica temporal muestra una segunda linea para el cabeceo sobre la misma
+  escala ±30°, coloreada por valor absoluto: verde 0-10°, amarillo 10-20° y rojo
+  desde 20°.
+- Los recorridos antiguos sin `pitch` siguen abriendo la grafica sin esa linea.
+- 335 pruebas y `lintDebug` sin errores.
+
+## 2.37s (versionCode 124)
+
+### Grabacion sin espera de recalibracion
+
+- Al pulsar `GRABAR RECORRIDO` con el monitor apagado, arrancar el monitor
+  reiniciaba la calibracion del WT9011 aunque el sensor ya estuviera conectado
+  y calibrado desde la vista previa de MOTO. Por eso los primeros datos y la
+  inclinacion en vivo tardaban unos 3 s en aparecer.
+- Ahora se conserva la calibracion si el enlace ya estaba activo; la grabacion
+  empieza a recibir muestras al momento (el primer bloque a 2 Hz se cierra en
+  0,5 s). Si no habia enlace, se conecta y calibra como antes.
+- 334 pruebas y `lintDebug` sin errores.
+
+## 2.36s (versionCode 123)
+
+### Reconexion solo con MONITOR ON o SOS ON
+
+- Las reconexiones periodicas con el WT9011 solo se hacen si `MONITOR ON` o
+  `SOS ON` esta activo. Con ambos apagados, la vista previa de MOTO puede
+  conectar una vez, pero si se pierde el enlace no se insiste.
+- Al activar `SOS ON` con la pantalla de MOTO abierta se intenta reconectar de
+  inmediato; al desactivarlo con el monitor parado se detienen los reintentos
+  pendientes.
+- 334 pruebas y `lintDebug` sin errores.
+
+## 2.35s (versionCode 122)
+
+### Reconexion periodica con el WT9011
+
+- Si se pierde la conexion con el sensor, la app ya no deja de intentarlo tras
+  dos fallos: sigue reconectando periodicamente mientras el monitor este activo
+  o la pantalla de MOTO mantenga la vista previa (2 s, 5 s, 10 s y luego cada
+  30 s).
+- Un intento de GATT que se queda colgado se corta a los 15 s para pasar al
+  siguiente.
+- Al recuperar el enlace se recalibra automaticamente y se reanudan las
+  muestras. Solo se detiene al pulsar CORTAR, desactivar el sensor o salir de
+  MOTO con el monitor parado.
+- 334 pruebas y `lintDebug` sin errores.
+
+## 2.34s (versionCode 121)
+
+### Arreglado COMPARTIR CSV
+
+- El selector de Android para compartir el CSV no recibia el flag
+  `FLAG_ACTIVITY_NEW_TASK`; al lanzarlo desde el contexto de la app fallaba y
+  se mostraba `No se pudo compartir el CSV.`.
+- Ahora el propio selector lleva `NEW_TASK` y permiso de lectura del archivo.
+- 334 pruebas y `lintDebug` sin errores.
+
+## 2.33s (versionCode 120)
+
+### Compartir inicio y fin en Google Maps
+
+- Al grabar un recorrido con el GPS activo se guardan la primera y la ultima
+  coordenada GPS valida (latitud/longitud) en el JSON del recorrido.
+- Nuevo boton `COMPARTIR INICIO Y FIN · GOOGLE MAPS` en el detalle: abre en
+  Google Maps la ruta desde el punto de inicio hasta el punto de fin.
+- Los recorridos antiguos no guardaban coordenadas: el boton aparece
+  desactivado con un aviso. Los archivos existentes no se modifican.
+- 334 pruebas y `lintDebug` sin errores.
+
+## 2.32s (versionCode 119)
+
+### Velocidad en linea azul y escala autoajustable
+
+- En la grafica temporal de `Recorridos`, los puntos grises de velocidad se
+  sustituyen por una **linea azul fina**. Si falta un dato de velocidad, la
+  linea se corta en ese hueco.
+- La escala derecha de velocidad se ajusta automaticamente a la velocidad
+  maxima del recorrido y muestra **cinco valores con intermedios** (0, tres
+  marcas y el techo), con pasos redondos en km/h.
+- 331 pruebas y `lintDebug` sin errores.
+
+## 2.31s (versionCode 118)
+
+### Umbral de cabeceo desde 25°
+
+- La barra `UMBRAL CABECEO` empieza ahora en **25°** (antes 35°), para poder
+  marcar como peligrosa una subida o bajada de cuesta pronunciada. Mantiene el
+  maximo en 50° y el valor por defecto en 50°.
+- El umbral de vuelco sigue entre 35° y 50°.
+- 326 pruebas y `lintDebug` sin errores.
+
+## 2.30s (versionCode 117)
+
+### Tarjeta del sensor mas ordenada
+
+- En `SENSOR DE VUELCO (WT9011)` cada umbral va ahora en su propia linea con la
+  barra justo debajo: primero los angulos X/Y/Z, despues `UMBRAL DE VUELCO` con
+  su deslizador, luego `UMBRAL CABECEO` con el suyo y por ultimo la temperatura
+  interna.
+- Se retira `RUMBO DEL SENSOR` de la tarjeta porque repetia el eje Z con otro
+  formato (signo invertido y rango 0-360). El rumbo magnetico sigue en la
+  tarjeta `RUMBO` de la pantalla principal.
+- 326 pruebas y `lintDebug` sin errores.
+
+## 2.29s (versionCode 116)
+
+### Ejes separados: vuelco lateral y alerta de cabeceo
+
+- Se elimina la fusion de los angulos X e Y del WT9011. Cada eje se evalua por
+  separado, con los mismos ejes que WitMotion: el angulo Y (Pitch) es la
+  inclinacion lateral (`-izquierda/+derecha`) y el angulo X (Roll) el
+  cabeceo/culeo (`+cabeceo/-culeo`); Z (Yaw) es el rumbo y no interviene.
+- Vuelco: la inclinacion lateral en valor absoluto debe superar el `UMBRAL DE
+  VUELCO` (35-50 grados; 50 por defecto) durante 5 s sostenidos, tanto en
+  positivo como en negativo. La barra X, el semaforo y el perfil de recorrido
+  usan solo ese eje.
+- Se anade la barra selectora `UMBRAL CABECEO` (35-50 grados; 50 por defecto y
+  persistente). Si el cabeceo supera ese umbral en valor absoluto, solo se
+  muestra la alerta roja `CABECEO PELIGROSO` en la tarjeta del sensor y en el
+  panel del SOS; no abre cuenta atras ni dispara el SOS.
+- La tarjeta del sensor retira la metrica `INCLINACION FUSIONADA` y muestra los
+  dos umbrales por separado.
+- Los recorridos ya guardados no se modifican.
+- 326 pruebas y `lintDebug` sin errores.
+
+## 2.28s (versionCode 115)
+
+### Inclinacion con los angulos fusionados del WT9011
+
+- La barra X, la barra Y, el perfil de recorrido y el detector de vuelco usan
+  los angulos fusionados X/Y del propio WT9011, con los mismos ejes que
+  WitMotion: el angulo Y (Pitch) es la inclinacion lateral
+  (`-izquierda/+derecha`) y el angulo X (Roll) el cabeceo/culeo. Se deja de
+  recalcular la inclinacion con el acelerometro bruto.
+- La tarjeta del sensor muestra los angulos fusionados X/Y/Z en grados
+  (`X = cabeceo/culeo`, `Y = inclinacion lateral`, `Z = rumbo`), en lugar de
+  las lecturas del acelerometro en g. El analizador del protocolo ya no
+  decodifica la aceleracion bruta de la trama; solo giro y angulos.
+- La barra X usa ya el signo de WitMotion sin invertirlo.
+- El CSV (`lean_deg`) y la grafica guardan el angulo Y relativo a la
+  calibracion; los recorridos ya guardados no se modifican.
+
+### Recorridos visibles sin el sensor conectado
+
+- `PERFIL INCLINACIÓN DEL RECORRIDO` sigue visible en MODO MOTO aunque el WT9011
+  no este conectado, para poder ver los recorridos ya grabados.
+- La entrada `Recorridos` del menu de informacion tambien abre el historial sin
+  sensor.
+- Grabar sigue exigiendo el WT9011 conectado y calibrado; sin el, `GRABAR
+  RECORRIDO` queda desactivado y se indica el motivo.
+- Los recorridos guardados siguen en `recorridos/`; verlos no depende del sensor.
+- 319 pruebas y `lintDebug` sin errores.
+
 ## 2.27s (versionCode 114)
 
 ### Cierre automatico del recorrido tras un SOS

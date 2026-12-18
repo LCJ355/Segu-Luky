@@ -1,14 +1,28 @@
 SEGU-LUKY V-1.12s
 BITACORA DE ACTUALIZACIONES Y PRUEBAS
 
-Ultima actualizacion: 05/11/2026
-Estado: release de evolucion V-1.12s - fiabilidad del despacho SOS, alarmas
-exactas, voz reactivable, gesto global declarado y limpieza de codigo.
+Ultima actualizacion: 18/12/2026
+Estado: release V-2.42s (ver CAMBIO MAS RECIENTE).
 
 Nota de versionado: a partir de ahora se usa el formato V-1.xxs
 (versionName "1.12s", versionCode 4). Siguiente incremento: 1.13s, etc.
 
-CAMBIO MAS RECIENTE: FIABILIDAD SOS, LLAMADAS Y RECUPERACION (05/11/2026)
+CAMBIO MAS RECIENTE: RELEASE V-2.42s (18/12/2026)
+--------------------------------------------------------------------------
+- WT9011 sin fusion de ejes: angulo Y = inclinacion lateral y angulo X =
+  cabeceo/culeo; vuelco lateral +/- con umbral 35-50 (50 por defecto) 5 s y
+  alerta CABECEO PELIGROSO con UMBRAL CABECEO 25-50 (50 por defecto), sin SOS.
+- Reconexion periodica del WT9011 con MONITOR ON o SOS ON (2, 5, 10 y 30 s;
+  corte GATT a los 15 s) y grabacion inmediata conservando calibracion.
+- Recorridos: velocidad en linea azul con escala autoajustable, cabeceo en
+  linea discontinua (verde 0-10, amarillo 10-20, rojo 20+), inicio/fin GPS
+  con VER EN GOOGLE MAPS, CSV con pitch_deg y COMPARTIR CSV corregido.
+- 335 pruebas, lintDebug sin errores; instalado en OPPO FYIZHUUCMNEY9PRK.
+- APK: APK's/Segu-Luky-2.42s.apk (SHA-256
+  291606029dd7c76bdfea9dba23ad15ac1cc932796ae87198c320efde3bc2c976).
+- Mapping: APK's/mapping/Segu-Luky-2.42s-mapping.txt.gz.
+
+CAMBIO ANTERIOR: FIABILIDAD SOS, LLAMADAS Y RECUPERACION (05/11/2026)
 -------------------------------------------------------------------------
 - Despacho persistente con pasos WHATSAPP -> CALLS; funciona aunque no haya
   contactos de llamada y se reanuda al arrancar el servicio.

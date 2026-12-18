@@ -77,7 +77,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.max
 
 private val RidePanel = Color(0xFF12100E)
@@ -91,8 +90,8 @@ private val RideBlue = Color(0xFF4FC3F7)
 
 /**
  * Boton del perfil de inclinacion, a todo el ancho debajo de la fila
- * TEMP / MODO / RUMBO. Solo se compone cuando el WT9011 esta conectado y
- * calibrado en MOTO; abre el historial y muestra si hay una grabacion activa.
+ * TEMP / MODO / RUMBO. Se muestra en MOTO tambien sin el WT9011 para poder
+ * ver el historial; grabar sigue exigiendo el sensor conectado y calibrado.
  */
 @Composable
 internal fun RideEntryButton(onClick: () -> Unit) {
@@ -182,6 +181,15 @@ internal fun RidesScreen(modifier: Modifier = Modifier) {
                     Toast.makeText(
                         context,
                         "No se pudo compartir el CSV.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
+            onShareMaps = {
+                if (!repository.openRouteInGoogleMaps(selected)) {
+                    Toast.makeText(
+                        context,
+                        "No hay coordenadas GPS de inicio y fin.",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -369,7 +377,7 @@ private fun RideControlCard(
                 sensor.status == Wt9011Status.NO_DATA ->
                     "El sensor está conectado pero no llegan datos; revisa el enlace."
                 snapshot.speedKmh == null ->
-                    "WT9011 listo · GPS sin velocidad; la gráfica quedará sin puntos."
+                    "WT9011 listo · GPS sin velocidad; la gráfica quedará sin línea azul."
                 else -> "WT9011 listo · inclinación y velocidad GPS."
             }
             Text(
@@ -449,7 +457,7 @@ private fun RideControlCard(
             }
             if (recording.active && snapshot.speedKmh == null) {
                 Text(
-                    text = "Sin velocidad GPS: la gráfica quedará sin puntos hasta que haya cobertura.",
+                    text = "Sin velocidad GPS: la gráfica quedará sin línea azul hasta que haya cobertura.",
                     color = MaterialTheme.colorScheme.error,
                     fontSize = 10.sp
                 )
@@ -638,6 +646,7 @@ private fun RideDetailScreen(
     modifier: Modifier,
     onBack: () -> Unit,
     onShare: () -> Unit,
+    onShareMaps: () -> Unit,
     onDelete: () -> Unit
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
@@ -733,6 +742,31 @@ private fun RideDetailScreen(
         }
         item {
             OutlinedButton(
+                onClick = onShareMaps,
+                enabled = summary.hasRouteLocations,
+                modifier = Modifier.fillMaxWidth().height(46.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    "VER EN GOOGLE MAPS",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 11.sp
+                )
+            }
+        }
+        if (!summary.hasRouteLocations) {
+            item {
+                Text(
+                    "Sin coordenadas GPS de inicio y fin en este recorrido. " +
+                        "Los recorridos nuevos las guardan si el GPS esta activo al grabar.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp
+                )
+            }
+        }
+        item {
+            OutlinedButton(
                 onClick = { confirmDelete = true },
                 modifier = Modifier.fillMaxWidth().height(46.dp),
                 shape = RoundedCornerShape(12.dp),
@@ -818,9 +852,14 @@ private fun RideMetricCard(
 /**
  * Grafica temporal del recorrido:
  * - eje horizontal: tiempo;
- * - eje vertical: 0 en el centro, valores negativos (izquierda) arriba y
- *   positivos (derecha) abajo;
- * - puntos grises: velocidad, con su propia escala a la derecha.
+ * - eje vertical: 0 en el centro; el eje X (inclinacion lateral) lleva los
+ *   negativos (izquierda) arriba y positivos (derecha) abajo, y el eje Y
+ *   (cabeceo/culeo) los positivos (cabeceo) arriba y negativos (culeo) abajo;
+ * - linea de inclinacion lateral: bandas 0-15, 15-20, 20-25 y 25-30;
+ * - linea de cabeceo (eje Y), discontinua: verde 0-10, amarillo 10-20 y rojo
+ *   desde 20;
+ * - linea azul fina: velocidad, con una escala derecha autoajustada a la
+ *   velocidad maxima y valores intermedios;
  * - pellizco para zoom y arrastre para mover la ventana temporal.
  */
 @Composable
@@ -852,9 +891,10 @@ private fun RideTimeChartCard(summary: RideSummary) {
         modifier = Modifier
             .fillMaxWidth()
             .semantics {
-                contentDescription = "Grafica de inclinacion y velocidad. Tiempo en horizontal; " +
-                    "inclinacion con cero en el centro, izquierda arriba y derecha abajo; " +
-                    "puntos grises de velocidad."
+                contentDescription = "Grafica de inclinacion lateral, cabeceo y velocidad. Tiempo " +
+                    "en horizontal; inclinacion lateral con negativo arriba y positivo abajo; " +
+                    "cabeceo con positivo arriba y negativo abajo; linea azul fina de velocidad " +
+                    "con escala ajustable a la derecha."
             }
     ) {
         Column(
@@ -867,7 +907,7 @@ private fun RideTimeChartCard(summary: RideSummary) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "INCLINACIÓN Y VELOCIDAD",
+                    "INCLINACIÓN, CABECEO Y VELOCIDAD",
                     color = RideInk,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -876,8 +916,9 @@ private fun RideTimeChartCard(summary: RideSummary) {
                 Text("tiempo", color = RideMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
             Text(
-                "0° en el centro · escala ±30° · izquierda arriba · derecha abajo · " +
-                    "puntos = velocidad",
+                "0° en el centro · escala ±30° · X: - arriba / + abajo · " +
+                    "Y: + arriba / - abajo · línea azul = velocidad (km/h) · " +
+                    "línea Y = cabeceo",
                 color = RideMuted,
                 fontSize = 9.sp
             )
@@ -891,10 +932,8 @@ private fun RideTimeChartCard(summary: RideSummary) {
                 val totalMs = maxOf(summary.durationMs, points.last().elapsedMs, 1L)
                 val leanLimit = 30f
                 val maxSpeedValue = points.mapNotNull { it.speedKmh }.maxOrNull() ?: 0f
-                val speedLimit = max(
-                    60f,
-                    ceil(maxSpeedValue / 20f) * 20f
-                ).coerceAtMost(160f)
+                val speedTicks = speedAxisTicks(maxSpeedValue)
+                val speedLimit = speedTicks.first()
                 val spanMs = if (viewSpanMs <= 0L) {
                     totalMs
                 } else {
@@ -1082,6 +1121,9 @@ private fun RideTimeChartCard(summary: RideSummary) {
                         fun yLean(lean: Float): Float =
                             center + (lean / leanLimit) * (plotH / 2f)
 
+                        fun yPitch(pitch: Float): Float =
+                            center - (pitch / leanLimit) * (plotH / 2f)
+
                         fun ySpeed(speed: Float): Float {
                             val fraction = (speed / speedLimit).coerceIn(0f, 1f)
                             return bottom - fraction * plotH
@@ -1131,6 +1173,7 @@ private fun RideTimeChartCard(summary: RideSummary) {
                         val yPlus15 = yLean(15f)
                         val yPlus20 = yLean(20f)
                         val yPlus25 = yLean(25f)
+                        // Eje X: negativo (izquierda) arriba y positivo (derecha) abajo.
                         drawLeanBand(top, yMinus25, TiltZoneRed)
                         drawLeanBand(yMinus25, yMinus20, TiltZoneOrange)
                         drawLeanBand(yMinus20, yMinus15, TiltZoneYellow)
@@ -1140,28 +1183,106 @@ private fun RideTimeChartCard(summary: RideSummary) {
                         drawLeanBand(yPlus20, yPlus25, TiltZoneOrange)
                         drawLeanBand(yPlus25, bottom, TiltZoneRed)
 
+                        val pitchPath = Path()
+                        var pitchStarted = false
                         points.forEach { point ->
-                            val speed = point.speedKmh ?: return@forEach
+                            val pitch = point.pitchDeg
+                            if (pitch == null || !pitch.isFinite()) {
+                                pitchStarted = false
+                                return@forEach
+                            }
                             val x = xFor(point.elapsedMs)
-                            val y = ySpeed(speed)
-                            if (x in left..right && y in top..bottom) {
-                                drawCircle(
-                                    color = Color(0xFFE0D8CC),
-                                    radius = 1.6.dp.toPx(),
-                                    center = Offset(x, y),
-                                    alpha = 0.85f
+                            val y = yPitch(pitch)
+                            if (!pitchStarted) {
+                                pitchPath.moveTo(x, y)
+                                pitchStarted = true
+                            } else {
+                                pitchPath.lineTo(x, y)
+                            }
+                        }
+                        fun drawPitchBand(
+                            bandTop: Float,
+                            bandBottom: Float,
+                            color: Color
+                        ) {
+                            val topClip = bandTop.coerceIn(top, bottom)
+                            val bottomClip = bandBottom.coerceIn(top, bottom)
+                            if (bottomClip <= topClip) return
+                            clipRect(
+                                left = left,
+                                top = topClip,
+                                right = right,
+                                bottom = bottomClip
+                            ) {
+                                drawPath(
+                                    path = pitchPath,
+                                    color = color,
+                                    style = Stroke(
+                                        width = 1.6.dp.toPx(),
+                                        cap = StrokeCap.Butt,
+                                        pathEffect = PathEffect.dashPathEffect(
+                                            floatArrayOf(6.dp.toPx(), 4.dp.toPx()),
+                                            0f
+                                        )
+                                    )
                                 )
                             }
                         }
+                        // Eje Y: positivo (cabeceo) arriba y negativo (culeo) abajo.
+                        val yPitchMinus20 = yPitch(-20f)
+                        val yPitchMinus10 = yPitch(-10f)
+                        val yPitchPlus10 = yPitch(10f)
+                        val yPitchPlus20 = yPitch(20f)
+                        drawPitchBand(top, yPitchPlus20, TiltZoneRed)
+                        drawPitchBand(yPitchPlus20, yPitchPlus10, TiltZoneYellow)
+                        drawPitchBand(yPitchPlus10, yPitchMinus10, StrongGreen)
+                        drawPitchBand(yPitchMinus10, yPitchMinus20, TiltZoneYellow)
+                        drawPitchBand(yPitchMinus20, bottom, TiltZoneRed)
+
+                        var previousSpeed: Offset? = null
+                        points.forEach { point ->
+                            val speed = point.speedKmh
+                            if (speed == null || !speed.isFinite()) {
+                                previousSpeed = null
+                                return@forEach
+                            }
+                            val current = Offset(
+                                xFor(point.elapsedMs),
+                                ySpeed(speed)
+                            )
+                            val previous = previousSpeed
+                            if (previous != null) {
+                                val minX = minOf(previous.x, current.x)
+                                val maxX = maxOf(previous.x, current.x)
+                                if (maxX >= left && minX <= right) {
+                                    drawLine(
+                                        color = RideBlue,
+                                        start = previous,
+                                        end = current,
+                                        strokeWidth = 1.25.dp.toPx(),
+                                        cap = StrokeCap.Round
+                                    )
+                                }
+                            }
+                            previousSpeed = current
+                        }
                     }
                     Column(
-                        modifier = Modifier.width(34.dp).fillMaxHeight(),
+                        modifier = Modifier
+                            .width(38.dp)
+                            .fillMaxHeight()
+                            .padding(vertical = 2.dp),
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("${speedLimit.toInt()}", color = RideMuted, fontSize = 8.sp)
-                        Text("km/h", color = RideDim, fontSize = 7.sp)
-                        Text("0", color = RideMuted, fontSize = 8.sp)
+                        speedTicks.forEach { tick ->
+                            Text(
+                                tick.toInt().toString(),
+                                color = RideMuted,
+                                fontSize = 7.5.sp,
+                                lineHeight = 8.sp
+                            )
+                        }
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth()) {
@@ -1178,7 +1299,7 @@ private fun RideTimeChartCard(summary: RideSummary) {
                             )
                         }
                     }
-                    Spacer(Modifier.width(34.dp))
+                    Spacer(Modifier.width(38.dp))
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1186,13 +1307,13 @@ private fun RideTimeChartCard(summary: RideSummary) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "IZQ. arriba · DER. abajo",
+                        "X - arriba · Y + arriba",
                         color = RideMuted,
                         fontSize = 8.sp
                     )
                     Text(
-                        "VELOCIDAD · PUNTOS",
-                        color = Color(0xFFE0D8CC),
+                        "VELOCIDAD · LÍNEA AZUL",
+                        color = RideBlue,
                         fontSize = 8.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1206,6 +1327,21 @@ private fun RideTimeChartCard(summary: RideSummary) {
                     TiltLegend("15-20", TiltZoneYellow)
                     TiltLegend("20-25", TiltZoneOrange)
                     TiltLegend("25-30", TiltZoneRed)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "CABECEO EJE Y",
+                        color = RideMuted,
+                        fontSize = 7.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    TiltLegend("0-10", StrongGreen)
+                    TiltLegend("10-20", TiltZoneYellow)
+                    TiltLegend("20+", TiltZoneRed)
                 }
             }
         }
@@ -1360,6 +1496,32 @@ private fun formatDistance(meters: Double): String =
 
 private fun formatSpeed(kmh: Float): String =
     if (kmh.isFinite()) String.format(Locale.US, "%.0f km/h", kmh) else "--"
+
+/**
+ * Escala derecha de velocidad: cinco marcas (0, tres intermedias y el techo)
+ * con un paso "redondo" que se ajusta automaticamente a la velocidad maxima.
+ * Nunca baja de 20 km/h de techo para que una moto lenta no quede pegada al
+ * borde superior.
+ */
+internal fun speedAxisTicks(maxSpeedKmh: Float): List<Float> {
+    val safeMax = if (maxSpeedKmh.isFinite()) maxSpeedKmh.coerceAtLeast(0f) else 0f
+    val rawStep = max(safeMax / 4f, 5f)
+    var magnitude = 1f
+    while (magnitude * 10f <= rawStep) magnitude *= 10f
+    while (magnitude > rawStep) magnitude /= 10f
+    val normalized = rawStep / magnitude
+    val nice = when {
+        normalized <= 1f -> 1f
+        normalized <= 1.5f -> 1.5f
+        normalized <= 2f -> 2f
+        normalized <= 2.5f -> 2.5f
+        normalized <= 4f -> 4f
+        normalized <= 5f -> 5f
+        else -> 10f
+    }
+    val step = nice * magnitude
+    return (4 downTo 0).map { it * step }
+}
 
 private fun formatLean(deg: Float): String =
     if (deg.isFinite()) String.format(Locale.US, "%.0f°", deg) else "--"

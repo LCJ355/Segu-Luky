@@ -5,8 +5,10 @@ package com.intercom.segluky
  *
  * El sensor viene de fabrica a 9,9 Hz y en 9 ejes. Para el vuelco no hace falta
  * el magnetometro, pero el rumbo del sensor (angulo Z) si: se deja en 9 ejes y
- * a 50 Hz. La inclinacion se sigue calculando con la gravedad (X/Y), asi que el
- * magnetometro no altera el detector.
+ * a 50 Hz. La inclinacion lateral (angulo Y, -izquierda/+derecha) y el cabeceo
+ * (angulo X, +cabeceo/-culeo) se evaluan por separado, sin combinarlos: el
+ * vuelco usa solo el eje Y y el cabeceo peligroso solo el eje X. La trama de
+ * aceleracion se recibe pero se ignora; el magnetometro no altera el detector.
  *
  * Las ordenes se escriben con [COMMAND_GAP_MS] entre ellas: si se mandan de
  * golpe, el firmware solo aplica la primera.

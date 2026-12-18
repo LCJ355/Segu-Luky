@@ -521,23 +521,23 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
             SafetyStateStore.log("Vuelco ignorado: SOS o envio en curso")
             return
         }
-        val tilt = "${fall.tiltDegrees.toInt()} grados"
+        val lean = "${fall.leanDegrees.toInt()} grados"
         val threshold = "${fall.thresholdDegrees.toInt()} grados"
         SafetyStateStore.log(
-            "VUELCO DETECTADO POR SENSOR EXTERNO: inclinacion $tilt (umbral $threshold)"
+            "VUELCO DETECTADO POR SENSOR EXTERNO: inclinacion lateral $lean (umbral $threshold)"
         )
         if (!ensureEmergencyForeground()) {
             SafetyStateStore.log("Vuelco detectado, pero Android no dejo preparar el SOS")
             return
         }
-        if (!detector.confirmExternalFall("vuelco: sensor externo $tilt")) {
+        if (!detector.confirmExternalFall("vuelco: sensor externo $lean")) {
             SafetyStateStore.log("Vuelco ignorado: la cuenta atras ya esta activa")
         }
     }
 
     /** Muestra del WT9011 para el perfil; el grabador la ignora si no graba. */
-    private fun onLeanSample(timestampMs: Long, leanDegrees: Float) {
-        RideRecorder.onLean(timestampMs, leanDegrees)
+    private fun onLeanSample(timestampMs: Long, leanDegrees: Float, pitchDegrees: Float) {
+        RideRecorder.onLean(timestampMs, leanDegrees, pitchDegrees)
     }
 
     private fun startRideFromIntent() {
@@ -581,6 +581,16 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
         if (!RideRecorder.start(this)) {
             refuseRide("Recorrido no iniciado: no se pudo abrir el CSV")
             return
+        }
+        // Si el GPS ya estaba activo, el fix reciente sirve como inicio aunque
+        // el primer callback nuevo tarde un segundo en llegar.
+        val seedFix = lastQualifiedLocation
+        val seedFixAt = lastQualifiedLocationAt
+        if (seedFix != null && seedFixAt != null) {
+            val age = SystemClock.elapsedRealtime() - seedFixAt
+            if (age in 0..RIDE_START_LOCATION_MAX_AGE_MS) {
+                RideRecorder.onLocation(seedFix.latitude, seedFix.longitude)
+            }
         }
         window.removeCallbacks(stopRideAfterSos)
         rideStopAtSosStartedAt = null
@@ -841,6 +851,9 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
         if (RideRecorder.isRecording) {
             if (speedQualified && speed != null) {
                 RideRecorder.onSpeed(eventTime, speed)
+            }
+            if (qualifiedFix) {
+                RideRecorder.onLocation(location.latitude, location.longitude)
             }
             if (qualifiedFix && previousLocation != null && previousLocationAt != null) {
                 val deltaMs = eventTime - previousLocationAt
@@ -3616,6 +3629,7 @@ class SafetyMonitorService : Service(), SensorEventListener, LocationListener {
         private const val LOCATION_INTERVAL_VALIDATION_MS = 2_000L
         private const val LOCATION_INTERVAL_RIDE_MS = 1_000L
         private const val MAX_RIDE_LOCATION_GAP_MS = 30_000L
+        private const val RIDE_START_LOCATION_MAX_AGE_MS = 5_000L
         private const val SPEED_POLICY_MAX_AGE_MS = 30_000L
         /**
          * Edad maxima de la ultima velocidad conocida para clasificar un golpe.

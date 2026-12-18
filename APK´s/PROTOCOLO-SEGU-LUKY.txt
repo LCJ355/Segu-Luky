@@ -1,8 +1,8 @@
-SEGU-LUKY V-2.20s - PROTOCOLO Y ALGORITMO
+SEGU-LUKY V-2.42s - PROTOCOLO Y ALGORITMO
 ==========================================
 Documento de comprension de la app (deteccion, cuenta atras, canales de aviso,
 ubicacion y recuperacion). Describe el codigo real del APK que acompana a este
-archivo (versionCode 107). Los valores entre parentesis son los del codigo.
+archivo (versionCode 129). Los valores entre parentesis son los del codigo.
 
 AVISO IMPORTANTE
 ----------------
@@ -10,6 +10,27 @@ Este APK REALIZA ACCIONES REALES: marca llamadas, envia SMS, envia mensajes por
 Telegram (bot), abre o envia WhatsApp y pide a InterCOM-Luky que avise por voz.
 No es una simulacion. Antes de activar FUNCIONALIDAD SOS revisa los contactos y
 los permisos: cualquier SOS que no canceles avisara de verdad a esas personas.
+
+
+NOVEDADES 2.42s
+---------------
+- WT9011 sin fusionar ejes: el angulo Y del sensor es la inclinacion lateral
+  (-izquierda/+derecha) y el angulo X el cabeceo/culeo (+cabeceo/-culeo); Z es
+  el rumbo. El vuelco usa solo el eje lateral en valor absoluto, umbral 35-50
+  grados (50 por defecto) durante 5 s. UMBRAL CABECEO (25-50 grados; 50 por
+  defecto) solo muestra CABECEO PELIGROSO, sin cuenta atras ni SOS.
+- La tarjeta del sensor muestra X/Y/Z en grados, las barras de umbral con su
+  deslizador debajo y la temperatura; se retira RUMBO DEL SENSOR duplicado.
+- El WT9011 reintenta la conexion periodicamente (2, 5, 10 y luego 30 s; GATT
+  colgado a los 15 s) solo con MONITOR ON o SOS ON, y recalibra al reconectar.
+  Grabar con el monitor apagado conserva la calibracion de la vista previa.
+- Recorridos: agregado a 2 Hz con inclinacion y cabeceo; CSV con pitch_deg;
+  grafica con linea de inclinacion (X: - arriba/+ abajo), linea discontinua de
+  cabeceo (Y: + arriba/- abajo; verde 0-10, amarillo 10-20, rojo 20+), linea
+  azul de velocidad con escala derecha autoajustable con intermedios y zoom.
+  Se guardan inicio y fin GPS (si el GPS estaba activo) para VER EN GOOGLE MAPS;
+  COMPARTIR CSV abre el selector de Android.
+- 335 pruebas unitarias y lintDebug sin errores.
 
 1) RESUMEN
 ----------
@@ -387,5 +408,5 @@ para WhatsApp y Telegram; el SMS usa la misma plantilla.
                     -> aviso de voz InterCOM
                     -> monitor rearmado
 
-Version: V-2.20s (versionCode 107)
+Version: V-2.42s (versionCode 129)
 

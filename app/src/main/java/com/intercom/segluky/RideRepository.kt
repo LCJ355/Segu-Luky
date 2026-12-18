@@ -132,8 +132,33 @@ class RideRepository(context: Context) {
             clipData = ClipData.newUri(appContext.contentResolver, file.name, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        val chooser = Intent.createChooser(intent, "Compartir recorrido").apply {
+            // El Intent.createChooser no hereda los flags del intent interno:
+            // desde el contexto de la app hay que poner NEW_TASK en el propio
+            // selector o Android rechaza abrir el dialogo de compartir.
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
         return runCatching {
-            appContext.startActivity(Intent.createChooser(intent, "Compartir recorrido"))
+            appContext.startActivity(chooser)
+            true
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Abre en Google Maps la ruta entre el inicio y el fin guardados. Solo
+     * funciona si el recorrido tiene esas dos coordenadas GPS.
+     */
+    fun openRouteInGoogleMaps(summary: RideSummary): Boolean {
+        val start = summary.startLocation?.takeIf { it.isValid } ?: return false
+        val end = summary.endLocation?.takeIf { it.isValid } ?: return false
+        val intent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse(RideMaps.routeUrl(start, end))
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching {
+            appContext.startActivity(intent)
             true
         }.getOrDefault(false)
     }

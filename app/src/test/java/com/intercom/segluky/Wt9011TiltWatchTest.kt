@@ -3,47 +3,72 @@ package com.intercom.segluky
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 class Wt9011TiltWatchTest {
 
+    private fun feedAngles(
+        watch: Wt9011TiltWatch,
+        startMs: Long,
+        durationMs: Long,
+        angleXDegrees: Float = 0f,
+        angleYDegrees: Float = 0f,
+        stepMs: Long = 20L,
+        gyroDps: Float = 0f
+    ): Wt9011TiltWatch.Reading {
+        var last = watch.feed(angleXDegrees, angleYDegrees, gyroDps, startMs)
+        var time = startMs + stepMs
+        val end = startMs + durationMs
+        while (time <= end) {
+            last = watch.feed(angleXDegrees, angleYDegrees, gyroDps, time)
+            time += stepMs
+        }
+        return last
+    }
+
+    /** Alimenta solo el angulo Y (inclinacion lateral) con X a cero. */
     private fun feed(
         watch: Wt9011TiltWatch,
         degrees: Float,
         startMs: Long,
         durationMs: Long,
         stepMs: Long = 20L
-    ): Wt9011TiltWatch.Reading {
-        val radians = (degrees * PI / 180.0).toFloat()
-        var last = watch.feed(sin(radians), 0f, cos(radians), 0f, 0f, 0f, startMs)
-        var time = startMs + stepMs
-        val end = startMs + durationMs
-        while (time <= end) {
-            last = watch.feed(sin(radians), 0f, cos(radians), 0f, 0f, 0f, time)
-            time += stepMs
-        }
-        return last
-    }
+    ): Wt9011TiltWatch.Reading = feedAngles(
+        watch = watch,
+        startMs = startMs,
+        durationMs = durationMs,
+        angleYDegrees = degrees,
+        stepMs = stepMs
+    )
 
-    private fun calibratedWatch(threshold: Float = 50f): Wt9011TiltWatch {
-        val watch = Wt9011TiltWatch(thresholdDegrees = threshold)
+    private fun calibratedWatch(
+        threshold: Float = 50f,
+        pitchThreshold: Float = 50f
+    ): Wt9011TiltWatch {
+        val watch = Wt9011TiltWatch(
+            thresholdDegrees = threshold,
+            pitchThresholdDegrees = pitchThreshold
+        )
         val reading = feed(watch, 0f, 0L, 3_100L)
         assertTrue(reading.calibrated)
         return watch
     }
 
     @Test
-    fun defaultThresholdIsFiftyAndStaysInRange() {
+    fun defaultThresholdsAreFiftyAndStayInRange() {
         val watch = Wt9011TiltWatch()
         assertEquals(50f, watch.thresholdDegrees, 0.001f)
+        assertEquals(50f, watch.pitchThresholdDegrees, 0.001f)
         watch.setThreshold(80f)
         assertEquals(50f, watch.thresholdDegrees, 0.001f)
         watch.setThreshold(10f)
         assertEquals(35f, watch.thresholdDegrees, 0.001f)
+        watch.setPitchThreshold(80f)
+        assertEquals(50f, watch.pitchThresholdDegrees, 0.001f)
+        watch.setPitchThreshold(10f)
+        assertEquals(25f, watch.pitchThresholdDegrees, 0.001f)
     }
 
     @Test
@@ -53,7 +78,10 @@ class Wt9011TiltWatchTest {
         assertFalse(uncalibrated.calibrated)
         val calibrated = feed(watch, 0f, 1_020L, 2_100L)
         assertTrue(calibrated.calibrated)
-        assertEquals(0f, calibrated.tiltDegrees ?: -1f, 0.01f)
+        assertEquals(0f, calibrated.axisXDegrees ?: -1f, 0.01f)
+        assertEquals(0f, calibrated.axisYDegrees ?: -1f, 0.01f)
+        assertFalse(calibrated.triggered)
+        assertFalse(calibrated.pitchAlert)
     }
 
     @Test
@@ -61,11 +89,79 @@ class Wt9011TiltWatchTest {
         val watch = Wt9011TiltWatch()
         val calibrated = feed(watch, 5f, 0L, 3_200L)
         assertTrue(calibrated.calibrated)
-        assertEquals(0f, calibrated.leanXDegrees ?: -1f, 0.3f)
+        assertEquals(0f, calibrated.axisXDegrees ?: -1f, 0.3f)
+        assertEquals(0f, calibrated.axisYDegrees ?: -1f, 0.3f)
 
         val leaning = feed(watch, 25f, 3_220L, 1_200L)
-        assertEquals(-20f, leaning.leanXDegrees ?: 0f, 1.5f)
-        assertEquals(20f, leaning.tiltDegrees ?: 0f, 1.5f)
+        assertEquals(20f, leaning.axisXDegrees ?: 0f, 1.5f)
+        assertEquals(0f, leaning.axisYDegrees ?: -1f, 0.3f)
+        assertFalse(leaning.triggered)
+    }
+
+    @Test
+    fun separatesBothBaselinesAfterCalibration() {
+        val watch = Wt9011TiltWatch()
+        val calibrated = feedAngles(
+            watch = watch,
+            startMs = 0L,
+            durationMs = 3_200L,
+            angleXDegrees = 5f,
+            angleYDegrees = -3f
+        )
+        assertTrue(calibrated.calibrated)
+        val reading = feedAngles(
+            watch = watch,
+            startMs = 3_220L,
+            durationMs = 500L,
+            angleXDegrees = 25f,
+            angleYDegrees = 17f
+        )
+        assertEquals(20f, reading.axisXDegrees ?: 0f, 1f)
+        assertEquals(20f, reading.axisYDegrees ?: 0f, 1f)
+    }
+
+    @Test
+    fun leftLeanKeepsWitMotionNegativeSign() {
+        val watch = calibratedWatch()
+        val reading = feed(watch, -25f, 3_200L, 500L)
+        assertEquals(-25f, reading.axisXDegrees ?: 0f, 0.2f)
+        assertEquals(0f, reading.axisYDegrees ?: -1f, 0.2f)
+    }
+
+    @Test
+    fun separatesLateralLeanFromCabeceo() {
+        val watch = calibratedWatch()
+        val reading = feedAngles(
+            watch = watch,
+            startMs = 3_200L,
+            durationMs = 500L,
+            angleXDegrees = 12f,
+            angleYDegrees = -20f
+        )
+        // Eje X de la pantalla = angulo Y del sensor (lateral, -izquierda/+derecha).
+        assertEquals(-20f, reading.axisXDegrees ?: 0f, 0.1f)
+        // Eje Y de la pantalla = angulo X del sensor (+cabeceo/-culeo).
+        assertEquals(12f, reading.axisYDegrees ?: 0f, 0.1f)
+        assertFalse(reading.triggered)
+        assertFalse(reading.pitchAlert)
+    }
+
+    @Test
+    fun doesNotCombineAxesForRollover() {
+        val watch = calibratedWatch()
+        // 45 grados en cada eje superan el umbral combinado antiguo, pero
+        // ninguno supera por separado los 50 grados de su umbral.
+        val reading = feedAngles(
+            watch = watch,
+            startMs = 3_200L,
+            durationMs = 10_000L,
+            angleXDegrees = 45f,
+            angleYDegrees = 45f
+        )
+        assertEquals(45f, reading.axisXDegrees ?: 0f, 0.2f)
+        assertEquals(45f, reading.axisYDegrees ?: 0f, 0.2f)
+        assertFalse(reading.triggered)
+        assertFalse(reading.pitchAlert)
     }
 
     @Test
@@ -80,7 +176,7 @@ class Wt9011TiltWatchTest {
         val watch = Wt9011TiltWatch()
         val reading = feed(watch, 5f, 0L, 3_200L)
         assertTrue(reading.calibrated)
-        assertEquals(0f, reading.tiltDegrees ?: -1f, 0.2f)
+        assertEquals(0f, reading.axisXDegrees ?: -1f, 0.2f)
     }
 
     @Test
@@ -89,32 +185,28 @@ class Wt9011TiltWatchTest {
         watch.calibrate(force = true)
         val reading = feed(watch, 15f, 0L, 3_200L)
         assertTrue(reading.calibrated)
-        assertEquals(0f, reading.tiltDegrees ?: -1f, 0.2f)
+        assertEquals(0f, reading.axisXDegrees ?: -1f, 0.2f)
     }
 
     @Test
     fun doesNotCalibrateWithSensorOnItsSide() {
         val watch = Wt9011TiltWatch()
-        var last = watch.feed(1f, 0f, 0f, 0f, 0f, 0f, 0L)
-        var time = 0L
-        while (time <= 4_000L) {
-            last = watch.feed(1f, 0f, 0f, 0f, 0f, 0f, time)
-            time += 20L
-        }
+        val last = feedAngles(watch, startMs = 0L, durationMs = 4_000L, angleXDegrees = 90f)
         assertFalse(last.calibrated)
-        assertEquals(null, last.tiltDegrees)
+        assertNull(last.axisXDegrees)
+        assertNull(last.axisYDegrees)
     }
 
     @Test
-    fun triggersAfterFiveSecondsAboveThreshold() {
+    fun rolloverTriggersAfterFiveSecondsOfLateralLean() {
         val watch = calibratedWatch()
         var firstAboveAt: Long? = null
         var triggeredAt: Long? = null
         var time = 3_200L
         while (time <= 20_000L) {
             val reading = feed(watch, 56f, time, 0L)
-            val tilt = reading.tiltDegrees ?: 0f
-            if (firstAboveAt == null && tilt >= watch.thresholdDegrees) firstAboveAt = time
+            val lean = kotlin.math.abs(reading.axisXDegrees ?: 0f)
+            if (firstAboveAt == null && lean >= watch.thresholdDegrees) firstAboveAt = time
             if (reading.triggered) {
                 triggeredAt = time
                 break
@@ -127,9 +219,91 @@ class Wt9011TiltWatchTest {
     }
 
     @Test
+    fun rolloverAlsoTriggersOnTheLeftSide() {
+        val watch = calibratedWatch()
+        val reading = feed(watch, -56f, 3_200L, 8_000L)
+        assertEquals(-56f, reading.axisXDegrees ?: 0f, 0.2f)
+        assertTrue(reading.triggered)
+        assertFalse(reading.pitchAlert)
+    }
+
+    @Test
     fun doesNotTriggerBelowThresholdMinusHysteresis() {
         val watch = calibratedWatch()
         val reading = feed(watch, 44f, 3_200L, 10_000L)
+        assertFalse(reading.triggered)
+    }
+
+    @Test
+    fun cabeceoAlertRequiresOnlyItsOwnThresholdAndNotSos() {
+        val watch = calibratedWatch()
+        val reading = feedAngles(
+            watch = watch,
+            startMs = 3_200L,
+            durationMs = 10_000L,
+            angleXDegrees = 56f,
+            angleYDegrees = 0f
+        )
+        assertEquals(56f, reading.axisYDegrees ?: 0f, 0.2f)
+        assertEquals(0f, reading.axisXDegrees ?: -1f, 0.2f)
+        assertTrue(reading.pitchAlert)
+        assertFalse(reading.triggered)
+    }
+
+    @Test
+    fun cabeceoAlertAlsoWorksForNegativeCuleo() {
+        val watch = calibratedWatch()
+        val reading = feedAngles(
+            watch = watch,
+            startMs = 3_200L,
+            durationMs = 2_000L,
+            angleXDegrees = -56f,
+            angleYDegrees = 0f
+        )
+        assertEquals(-56f, reading.axisYDegrees ?: 0f, 0.2f)
+        assertTrue(reading.pitchAlert)
+        assertFalse(reading.triggered)
+    }
+
+    @Test
+    fun cabeceoAlertClearsWithHysteresis() {
+        val watch = calibratedWatch()
+        val above = feedAngles(
+            watch = watch,
+            startMs = 3_200L,
+            durationMs = 500L,
+            angleXDegrees = 56f
+        )
+        assertTrue(above.pitchAlert)
+        val insideBand = feedAngles(
+            watch = watch,
+            startMs = 3_720L,
+            durationMs = 500L,
+            angleXDegrees = 47f
+        )
+        assertTrue("dentro de la banda de histeresis sigue activa", insideBand.pitchAlert)
+        val normal = feedAngles(
+            watch = watch,
+            startMs = 4_240L,
+            durationMs = 500L,
+            angleXDegrees = 44f
+        )
+        assertFalse(normal.pitchAlert)
+        assertFalse(normal.triggered)
+    }
+
+    @Test
+    fun pitchThresholdChangeAppliesToTheSameCalibration() {
+        val watch = calibratedWatch(pitchThreshold = 50f)
+        watch.setPitchThreshold(25f)
+        val reading = feedAngles(
+            watch = watch,
+            startMs = 3_200L,
+            durationMs = 500L,
+            angleXDegrees = 30f
+        )
+        assertEquals(25f, watch.pitchThresholdDegrees, 0.001f)
+        assertTrue(reading.pitchAlert)
         assertFalse(reading.triggered)
     }
 
@@ -170,13 +344,30 @@ class Wt9011TiltWatchTest {
         val reading = feed(watch, 20f, 3_200L, 2_000L)
         assertEquals(20f, reading.axisXDegrees ?: -1f, 0.5f)
         assertEquals(0f, reading.axisYDegrees ?: -1f, 0.5f)
+        assertFalse(reading.pitchAlert)
+        assertFalse(reading.triggered)
     }
 
     @Test
-    fun ignoresSamplesOutsideGravityRange() {
+    fun ignoresSamplesOutsideAngleRange() {
         val watch = calibratedWatch()
-        val reading = watch.feed(0f, 0f, 3f, 0f, 0f, 0f, 5_000L)
-        assertTrue(reading.calibrated)
-        assertEquals(0f, reading.tiltDegrees ?: -1f, 0.01f)
+        val badPitch = feedAngles(
+            watch = watch,
+            startMs = 5_000L,
+            durationMs = 0L,
+            angleYDegrees = 120f
+        )
+        assertTrue(badPitch.calibrated)
+        assertEquals(0f, badPitch.axisXDegrees ?: -1f, 0.01f)
+        assertFalse(badPitch.pitchAlert)
+
+        val badRoll = feedAngles(
+            watch = watch,
+            startMs = 5_020L,
+            durationMs = 0L,
+            angleXDegrees = 200f
+        )
+        assertEquals(0f, badRoll.axisYDegrees ?: -1f, 0.01f)
+        assertFalse(badRoll.pitchAlert)
     }
 }

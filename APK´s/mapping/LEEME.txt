@@ -7,36 +7,29 @@ Un `mapping.txt` es el mapa de ofuscacion que genera R8 al compilar la release.
 Sin el, las trazas de fallo de la app publicada muestran nombres como
 `a.b.c(SourceFile:1)` y no se pueden diagnosticar.
 
-Aqui se guardan la version actual y las dos anteriores:
+Aqui se guardan la version actual y las anteriores disponibles:
 
-    Segu-Luky-2.20s-mapping.txt.gz   <- version actual (versionCode 107)
-    Segu-Luky-2.19s-mapping.txt.gz   <- historico (versionCode 106)
-    Segu-Luky-2.18s-mapping.txt.gz   <- historico (versionCode 105)
+    Segu-Luky-2.42s-mapping.txt.gz   <- version actual (versionCode 129)
+    Segu-Luky-2.27s-mapping.txt.gz   <- historico (versionCode 115)
 
 Cada archivo solo sirve para las trazas del codigo con el que se genero.
 
-Procedencia de la 2.20s (actual)
+Procedencia de la 2.42s (actual)
 --------------------------------
 - Generado con `gradlew assembleRelease` sobre
-  `feat/vuelco-wt9011-1.97s`, que declara
-  `versionCode = 107` / `versionName = "2.20s"`.
+  `feat/vuelco-wt9011-1.97s` (integrada en `main`), que declara
+  `versionCode = 129` / `versionName = "2.42s"`.
 - Herramienta: R8 8.6.27 (AGP 8.6.1), `min_api 29`.
-Procedencia de la 2.19s
+Procedencia de la 2.27s
 --------------------------------
 - Generado con `gradlew assembleRelease` sobre
   `feat/vuelco-wt9011-1.97s`, que declara
-  `versionCode = 106` / `versionName = "2.19s"`.
-- Herramienta: R8 8.6.27 (AGP 8.6.1), `min_api 29`.
-Procedencia de la 2.18s
---------------------------------
-- Generado con `gradlew assembleRelease` sobre
-  `feat/vuelco-wt9011-1.97s`, que declara
-  `versionCode = 105` / `versionName = "2.18s"`.
+  `versionCode = 115` / `versionName = "2.27s"`.
 - Herramienta: R8 8.6.27 (AGP 8.6.1), `min_api 29`.
 
-Nota: los mappings anteriores a la 2.18s se retiraron del arbol. Sus APKs y
-hashes estan en `HISTORICO-RETIRADO.txt`; los archivos siguen en el historial de
-git y, cuando existe tag, el codigo se puede reconstruir.
+Nota: los mappings anteriores se retiraron del arbol. Sus APKs y hashes estan
+en `HISTORICO-RETIRADO.txt`; los archivos siguen en el historial de git y,
+cuando existe tag, el codigo se puede reconstruir.
 
 Alcance (importante)
 --------------------
@@ -50,7 +43,7 @@ se recompila con otro commit, hace falta su propio mapping.
 Como usarlo
 -----------
 1. Descomprimir:
-   `gzip -dk Segu-Luky-2.20s-mapping.txt.gz`
+   `gzip -dk Segu-Luky-2.42s-mapping.txt.gz`
 2. Con la traza ofuscada en `trace.txt`, ejecutar desde la raiz del SDK:
    `java -jar build-tools\35.0.0\lib\d8.jar retrace.jar mapping.txt trace.txt`
    o la tarea de Gradle `retrace` si esta disponible.
@@ -58,7 +51,7 @@ Como usarlo
 
 Regla de mantenimiento
 ----------------------
-Mantener en `APK´s/mapping/` el mapping de la version actual y las dos
-anteriores. Los anteriores se retiran del arbol y sus hashes quedan en
+Mantener en `APK's/mapping/` el mapping de la version actual y las anteriores
+disponibles. Los anteriores se retiran del arbol y sus hashes quedan en
 `HISTORICO-RETIRADO.txt`. Es la unica copia: `app/build/` esta ignorado por git
 y se borra con `gradlew clean`.

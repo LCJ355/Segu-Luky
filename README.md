@@ -1,4 +1,4 @@
-# Segu-Luky V-2.20s
+# Segu-Luky V-2.42s
 
 Independent Android safety prototype for accident validation, designed to coexist
 with InterCOM-Luky. It keeps its own package (`com.intercom.segluky`) and signing
@@ -20,36 +20,60 @@ key; InterCOM is a separate app reached only through its exported bridge (see
   and cancel the event. A candidate aborts when the phone returns upright, when
   GPS reports 30 km/h or more, or when the 15 s window expires while moving.
 - **External rollover sensor (WT9011DCL-BT50, BLE).** An IMU on the chassis or
-  seat measures X/Y tilt against a reference learned with the bike upright.
-  A sustained tilt of 50 degrees (adjustable 35-50) for 5 s opens the same
-  countdown and the full SOS protocol. It is an independent, non-exclusive
-  condition: it does not replace `CAIDA / ORIENTACION`, the phone impacts, voice
-  or the manual SOS, and it never duplicates a countdown. The two bars beside
-  the SOS button show the X bar across the full width above it (centre arrow
-  moving left/right, with the sensor X sign inverted so it follows the real
-  side). The X value sits below its bar, aligned to the left. The Y bar rises
-  from the right side of the SOS until it touches the right end of the X bar,
-  with its value at its foot, towards the left, and its centre arrow moves
-  up/down. Both bars are colour-banded from the centre: green 0-15°,
-  yellow 15-20°, orange 20-25°, red 25° to the threshold; the arrow and
-  value take the current zone colour. They keep faint marks at the maximum and
-  minimum tilt since calibration, with a thin white 5 s progress line. The arrow
-  and marks sit outside the strip: X arrow and marks above; Y arrow and marks to
-  the left. The bars and values are hidden while the WT9011 is not connected,
-  leaving the SOS button centred. In MOTO, the
+  seat uses the sensor's own attitude angles (same axes as WitMotion) against
+  a reference learned with the bike upright, without combining the two axes:
+  angle Y is lateral lean (`-left/+right`) and angle X is fore/aft pitch
+  (`+nose-down/-tail-down`); the raw accelerometer is not used for tilt.
+  Lateral lean beyond ±50° (adjustable 35-50) for 5 s opens the same
+  countdown and the full SOS protocol. Cabeceo/pitch has its own
+  `UMBRAL CABECEO` slider (adjustable 25-50; 50 by default): exceeding it in
+  either direction only shows the `CABECEO PELIGROSO` alert, with no countdown
+  and no SOS. The rollover condition is independent and non-exclusive: it does
+  not replace `CAIDA / ORIENTACION`, the phone impacts, voice or the manual
+  SOS, and it never duplicates a countdown. The two bars beside the SOS button
+  show the X bar (lateral lean, sensor angle Y) across the full width above it
+  (centre arrow moving left/right with WitMotion's sign: negative left,
+  positive right, no inversion). The X value sits below its bar, aligned to
+  the left. The Y bar (cabeceo, sensor angle X) rises from the right side of
+  the SOS until it touches the right end of the X bar, with its value at its
+  foot, towards the left, and its centre arrow moves up/down. Both bars are
+  colour-banded from the centre: green 0-15°, yellow 15-20°, orange 20-25°,
+  red 25° to each axis's threshold; the arrow and value take the current zone
+  colour. They keep faint marks at the maximum and minimum angle since
+  calibration, with a thin white 5 s progress line. The arrow and marks sit
+  outside the strip: X arrow and marks above; Y arrow and marks to the left.
+  The bars and values are hidden while the WT9011 is not connected, leaving
+  the SOS button centred. When the X/cabeceo threshold is exceeded, the home
+  panel shows a red `CABECEO PELIGROSO` badge below the bars; nothing else is
+  triggered. In MOTO, the
   sensor is linked as soon as the home screen opens (no `MONITOR ON` needed) and
   the panel beside `MODO` shows its internal temperature (register `0x40`,
-  polled over BLE) and its own magnetic heading (Z angle in 9-axis mode). If the
-  saved sensor fails twice, the app stops retrying and offers `BUSCAR OTRO`.
+  polled over BLE) and its own magnetic heading (Z angle in 9-axis mode). If
+  the link is lost, the app keeps retrying periodically (2 s, 5 s, 10 s and then
+  every 30 s) only while `MONITOR ON` or `SOS ON` is active; with both off the
+  MOTO preview can connect once but does not retry, and reconnecting
+  recalibrates automatically.
 ### Ride profile (X axis + GPS speed)
 
-With `TIPO DE VEHICULO` set to MOTO and the WT9011 connected and calibrated, a
-`RECORRIDO` button appears below `MODO`. It opens the local ride history. The
-recording is manual (GRABAR / DETENER), aggregates the lean angle to 2 Hz, and
-requests GPS at 1 Hz only while recording. The detail screen shows a speed x
-lean chart with signed lean (0 in the centre, left above and right below),
-the same colour bands as the bars, speed points and pinch zoom, plus the
-left/right balance and summary.
+With `TIPO DE VEHICULO` set to MOTO, a `PERFIL INCLINACIÓN DEL RECORRIDO` button
+appears below `MODO` even when the WT9011 is not connected, and the `Recorridos`
+entry in the info menu also opens the local ride history without the sensor.
+Saved rides stay in `recorridos/` and are always viewable. Recording still
+requires the WT9011 connected and calibrated: without it `GRABAR RECORRIDO` is
+disabled with the reason shown. The
+recording is manual (GRABAR / DETENER), aggregates the lateral lean angle to
+2 Hz (the WT9011 sensor angle Y, same as WitMotion: negative left, positive
+right), and requests GPS at 1 Hz only while recording. The detail screen shows a speed x
+lean chart with signed lean (0 in the centre, X negative above and positive
+below) and pitch (screen Y, positive above and negative below),
+the same colour bands as the bars, a dashed second pitch/cabeceo line (screen Y axis,
+same ±30° scale: green 0-10°, yellow 10-20°, red 20°+), a thin blue speed line
+with an auto-adjusting right scale (intermediate values in km/h) and pinch zoom,
+plus the left/right balance and summary. The detail screen also offers
+`VER EN GOOGLE MAPS` when the ride has start and end GPS
+coordinates (saved while recording with GPS active); the button opens Google
+Maps directions between both points. Older rides without coordinates keep it
+disabled with an explanatory note.
 Stops below 3 km/h do not enter the profile. Each ride leaves a CSV in the app's
 private folder and a summary JSON for the list; the CSV can be shared manually.
 If a countdown completes and the SOS starts notifying, the ride keeps recording
@@ -107,7 +131,10 @@ button goes up one level, not straight to the home screen).
   confirmation, voice trigger and diagnostics
   (device profile, reset learning, optional CSV/ZIP recording). It also carries the
   **SENSOR DE VUELCO (WT9011DCL-BT50)** card with BT scan/connect, calibration,
-  live X/Y, threshold 35-50 degrees and its own enable switch. On the home card only the
+  live attitude angles X/Y/Z in degrees (no g accelerometer readings), the
+  rollover threshold slider (35-50 degrees; 50 by default), a separate
+  `UMBRAL CABECEO` slider (25-50 degrees; 50 by default) that only shows the
+  `CABECEO PELIGROSO` alert, and its own enable switch. On the home card only the
   `SENSIBILIDAD A LOS GOLPES = x,x g` label and a read-only `T. PROMEDIO` row (AUTO/1/2/3; in AUTO both AUTO and the applied minute number are green, and that number blinks three times whenever AUTO changes the window).
 - **Contactos SOS**: contact list in call order, editor, and the map-link note.
 - **Canales de salida SOS**: auto WhatsApp (with its two
@@ -161,9 +188,9 @@ The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
 The current build and the two previous ones are archived in `APK´s/` as
 `Segu-Luky-<version>.apk` with their R8 mappings. The current build is
-`Segu-Luky-2.20s.apk`.
+`Segu-Luky-2.42s.apk`.
 
-The latest GitHub release is `V-2.20s` with `Segu-Luky-2.20s.apk` attached.
+The latest GitHub release is `V-2.42s` with `Segu-Luky-2.42s.apk` attached.
 Older versions remain as git tags; their APKs and mappings were retired from
 the tree (their hashes are in `APK´s/HISTORICO-RETIRADO.txt`) and remain in the
 git history. The public releases page only lists the current one.
@@ -171,7 +198,7 @@ git history. The public releases page only lists the current one.
 published release/tag:
 
 ```text
-gh release create V-2.20s "APK´s/Segu-Luky-2.20s.apk" --title "Segu-Luky V-2.20s" --notes "..."
+gh release create V-2.42s "APK´s/Segu-Luky-2.42s.apk" --title "Segu-Luky V-2.42s" --notes "..."
 ```
 
 The published APK carries **no personal data**: contacts, phone numbers, the bot
@@ -179,7 +206,7 @@ key and the position live only in the phone's `SharedPreferences` (the app
 declares `allowBackup="false"`). Before uploading, check the file itself:
 
 ```text
-powershell -File tools/comprobar-apk.ps1 -Apk "APK´s/Segu-Luky-2.20s.apk"
+powershell -File tools/comprobar-apk.ps1 -Apk "APK´s/Segu-Luky-2.42s.apk"
 ```
 
 It fails if the package contains anything that is not code, resources or
@@ -197,10 +224,13 @@ pairs or the names passed in `-Nombres`, or if the signature does not match
 4. Start monitoring and confirm the persistent notification appears.
 5. Long-press the `S O S` control to start the real 30-second countdown.
 6. Cancel the countdown and inspect the recent event log.
-7. With the WT9011 connected and calibrated upright, tilt it past the threshold
-   and hold it for 5 s. With `FUNCIONALIDAD SOS` still disabled, verify that the
-   countdown opens once, the X/Y arrows and labels turn amber/red, and cancel
-   it. Then set the bike upright for 3 s to re-arm.
+7. With the WT9011 connected and calibrated upright, tilt the bike laterally
+   past the rollover threshold (either side) and hold it for 5 s. With
+   `FUNCIONALIDAD SOS` still disabled, verify that the countdown opens once,
+   the X/Y arrows and labels turn amber/red, and cancel it. Then set the bike
+   upright for 3 s to re-arm. Tilt the bike in cabeceo/culeo (sensor angle X)
+   past its own threshold and verify that `CABECEO PELIGROSO` appears without a
+   countdown; return below the threshold minus hysteresis to clear it.
 8. Re-enable `FUNCIONALIDAD SOS` only when the contacts are verified. There is no
    debug-only simulation of the contact protocol.
 

@@ -8,15 +8,28 @@ import java.util.Locale
 data class RideBucket(
     val elapsedMs: Long,
     val leanDeg: Float,
-    val speedKmh: Float?
+    val speedKmh: Float?,
+    /** Cabeceo/culeo (eje Y de la pantalla), en grados. */
+    val pitchDeg: Float? = null
 )
 
-/** Punto de la grafica temporal: tiempo, inclinacion firmada y velocidad. */
+/** Punto de la grafica temporal: tiempo, inclinacion, velocidad y cabeceo. */
 data class RideChartPoint(
     val elapsedMs: Long,
     val leanDeg: Float,
-    val speedKmh: Float?
+    val speedKmh: Float?,
+    val pitchDeg: Float? = null
 )
+
+/** Coordenada GPS del inicio o del fin del recorrido. */
+data class RideGeoPoint(
+    val latitude: Double,
+    val longitude: Double
+) {
+    val isValid: Boolean
+        get() = latitude.isFinite() && longitude.isFinite() &&
+            latitude in -90.0..90.0 && longitude in -180.0..180.0
+}
 
 /**
  * Resumen de un recorrido. La inclinacion positiva es derecha y la negativa
@@ -51,8 +64,13 @@ data class RideSummary(
     val closedBySos: Boolean = false,
     val heatmap: List<Float> = List(RideHeatmap.CELLS) { 0f },
     /** Serie temporal reducida (una muestra cada 5 s) para la grafica. */
-    val chart: List<RideChartPoint> = emptyList()
+    val chart: List<RideChartPoint> = emptyList(),
+    /** Primer y ultimo fix GPS valido durante la grabacion, si hubo GPS. */
+    val startLocation: RideGeoPoint? = null,
+    val endLocation: RideGeoPoint? = null
 ) {
+    val hasRouteLocations: Boolean
+        get() = startLocation?.isValid == true && endLocation?.isValid == true
     val hasMovingData: Boolean get() = movingTimeMs > 0L
     val totalLeanTimeMs: Long get() = leftTimeMs + rightTimeMs
     val leftPercent: Int
@@ -101,13 +119,25 @@ object RideHeatmap {
 
 /** Codificacion del CSV que se comparte; las filas se escriben a 2 Hz. */
 object RideCsv {
-    const val HEADER = "t_ms,lean_deg,speed_kmh"
+    const val HEADER = "t_ms,lean_deg,speed_kmh,pitch_deg"
 
     fun row(bucket: RideBucket): String {
         val lean = String.format(Locale.US, "%.3f", bucket.leanDeg)
         val speed = bucket.speedKmh?.let { String.format(Locale.US, "%.2f", it) } ?: ""
-        return "${bucket.elapsedMs},$lean,$speed"
+        val pitch = bucket.pitchDeg?.takeIf { it.isFinite() }
+            ?.let { String.format(Locale.US, "%.3f", it) } ?: ""
+        return "${bucket.elapsedMs},$lean,$speed,$pitch"
     }
+}
+
+/** Enlaces de Google Maps para el inicio y el fin de un recorrido. */
+object RideMaps {
+    fun routeUrl(start: RideGeoPoint, end: RideGeoPoint): String =
+        "https://www.google.com/maps/dir/?api=1&origin=${coords(start)}" +
+            "&destination=${coords(end)}&travelmode=driving"
+
+    private fun coords(point: RideGeoPoint): String =
+        String.format(Locale.US, "%.6f,%.6f", point.latitude, point.longitude)
 }
 
 /** JSON local del resumen; el CSV completo se guarda aparte. */
@@ -127,9 +157,14 @@ object RideSummaryJson {
             } else {
                 json.put("speed", JSONObject.NULL)
             }
+            if (point.pitchDeg != null && point.pitchDeg.isFinite()) {
+                json.put("pitch", point.pitchDeg.toDouble())
+            } else {
+                json.put("pitch", JSONObject.NULL)
+            }
             chart.put(json)
         }
-        return JSONObject()
+        val json = JSONObject()
             .put("schema", SCHEMA)
             .put("id", summary.id)
             .put("started_at_wall_ms", summary.startedAtWallMs)
@@ -151,7 +186,13 @@ object RideSummaryJson {
             .put("closed_by_sos", summary.closedBySos)
             .put("heatmap", heatmap)
             .put("chart", chart)
-            .toString()
+        summary.startLocation?.takeIf { it.isValid }?.let { point ->
+            json.put("start_lat", point.latitude).put("start_lon", point.longitude)
+        }
+        summary.endLocation?.takeIf { it.isValid }?.let { point ->
+            json.put("end_lat", point.latitude).put("end_lon", point.longitude)
+        }
+        return json.toString()
     }
 
     fun decode(text: String): RideSummary? = runCatching {
@@ -176,6 +217,13 @@ object RideSummaryJson {
                                 null
                             } else {
                                 point.optDouble("speed", Double.NaN)
+                                    .takeIf { it.isFinite() }
+                                    ?.toFloat()
+                            },
+                            pitchDeg = if (point.isNull("pitch")) {
+                                null
+                            } else {
+                                point.optDouble("pitch", Double.NaN)
                                     .takeIf { it.isFinite() }
                                     ?.toFloat()
                             }
@@ -204,7 +252,19 @@ object RideSummaryJson {
             gaps = json.optInt("gaps", 0),
             closedBySos = json.optBoolean("closed_by_sos", false),
             heatmap = heatmap,
-            chart = chart
+            chart = chart,
+            startLocation = json.optGeoPoint("start"),
+            endLocation = json.optGeoPoint("end")
         )
     }.getOrNull()
+
+    private fun JSONObject.optGeoPoint(prefix: String): RideGeoPoint? {
+        val latKey = "${prefix}_lat"
+        val lonKey = "${prefix}_lon"
+        if (!has(latKey) || !has(lonKey) || isNull(latKey) || isNull(lonKey)) return null
+        val lat = optDouble(latKey, Double.NaN)
+        val lon = optDouble(lonKey, Double.NaN)
+        if (!lat.isFinite() || !lon.isFinite()) return null
+        return RideGeoPoint(lat, lon).takeIf { it.isValid }
+    }
 }

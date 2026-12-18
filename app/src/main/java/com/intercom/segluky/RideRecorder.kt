@@ -93,9 +93,9 @@ object RideRecorder {
         return true
     }
 
-    /** Muestra del WT9011 ya relativa a la calibracion (positivo = derecha). */
-    fun onLean(timestampMs: Long, leanDeg: Float) {
-        session?.accumulator?.onLean(timestampMs, leanDeg)
+    /** Muestra del WT9011 ya relativa a la calibracion: lateral y cabeceo. */
+    fun onLean(timestampMs: Long, leanDeg: Float, pitchDeg: Float? = null) {
+        session?.accumulator?.onLean(timestampMs, leanDeg, pitchDeg)
     }
 
     /** Velocidad GPS en km/h. */
@@ -106,6 +106,11 @@ object RideRecorder {
     /** Distancia entre dos fixes GPS validos, en metros. */
     fun onDistance(deltaMeters: Double) {
         session?.accumulator?.onDistance(deltaMeters)
+    }
+
+    /** Coordenada GPS valida para guardar el inicio y el fin del recorrido. */
+    fun onLocation(latitude: Double, longitude: Double) {
+        session?.accumulator?.onLocation(latitude, longitude)
     }
 
     /** Cierra el CSV y guarda el resumen JSON. Se puede llamar dos veces. */

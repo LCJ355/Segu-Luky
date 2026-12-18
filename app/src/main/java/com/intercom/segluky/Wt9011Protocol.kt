@@ -6,16 +6,15 @@ import kotlin.math.sqrt
  * Muestra del WT9011DCL-BT50.
  *
  * La trama de alta velocidad `55 61` trae aceleracion, giro y angulos en una
- * sola notificacion de 20 bytes. La variante clasica de 11 bytes (`0x52`,
- * `0x53`, `0x54`) se sigue aceptando por si el sensor queda con la
- * configuracion de fabrica: entonces la muestra se emite al llegar la
- * aceleracion, con el ultimo giro y angulo conocidos.
+ * sola notificacion de 20 bytes. La app solo decodifica el giro (para descartar
+ * movimiento durante la calibracion) y los angulos de actitud (cabeceo,
+ * inclinacion y rumbo); la aceleracion bruta se ignora. La variante clasica de
+ * 11 bytes (`0x52`, `0x53`, `0x54`) se sigue aceptando por si el sensor queda
+ * con la configuracion de fabrica: entonces la muestra se emite al llegar la
+ * trama `0x52`, con el ultimo giro y angulo conocidos.
  */
 data class Wt9011Sample(
     val timestampNanos: Long,
-    val ax: Float,
-    val ay: Float,
-    val az: Float,
     val gx: Float,
     val gy: Float,
     val gz: Float,
@@ -24,8 +23,6 @@ data class Wt9011Sample(
     val angleZ: Float,
     val fastFrame: Boolean
 ) {
-    val accModuleG: Float get() = sqrt(ax * ax + ay * ay + az * az)
-
     val gyroModuleDps: Float get() = sqrt(gx * gx + gy * gy + gz * gz)
 }
 
@@ -134,9 +131,7 @@ class Wt9011Parser(
 
             val timestamp = clockNanos()
             if (flag == FLAG_FAST) {
-                val ax = i16f(buffer, index + 2) * ACC_SCALE
-                val ay = i16f(buffer, index + 4) * ACC_SCALE
-                val az = i16f(buffer, index + 6) * ACC_SCALE
+                // Bytes 2..7: aceleracion bruta, ignorada.
                 lastGx = i16f(buffer, index + 8) * GYRO_SCALE
                 lastGy = i16f(buffer, index + 10) * GYRO_SCALE
                 lastGz = i16f(buffer, index + 12) * GYRO_SCALE
@@ -148,9 +143,6 @@ class Wt9011Parser(
                 onSample(
                     Wt9011Sample(
                         timestampNanos = timestamp,
-                        ax = ax,
-                        ay = ay,
-                        az = az,
                         gx = lastGx,
                         gy = lastGy,
                         gz = lastGz,
@@ -171,16 +163,11 @@ class Wt9011Parser(
             } else {
                 when (flag) {
                     FLAG_ACC -> {
-                        val ax = i16f(buffer, index + 2) * ACC_SCALE
-                        val ay = i16f(buffer, index + 4) * ACC_SCALE
-                        val az = i16f(buffer, index + 6) * ACC_SCALE
+                        // Solo se usa como disparo de muestra; la aceleracion se ignora.
                         frames++
                         onSample(
                             Wt9011Sample(
                                 timestampNanos = timestamp,
-                                ax = ax,
-                                ay = ay,
-                                az = az,
                                 gx = lastGx,
                                 gy = lastGy,
                                 gz = lastGz,
@@ -232,9 +219,6 @@ class Wt9011Parser(
         private const val CLASSIC_FLAG_MIN = 0x51
         private const val CLASSIC_FLAG_MAX = 0x5F
         private const val CLASSIC_FRAME_LENGTH = 11
-
-        /** 16 g sobre 32768 cuentas. */
-        const val ACC_SCALE = 16f / 32768f
 
         /** 2000 grados/s sobre 32768 cuentas. */
         const val GYRO_SCALE = 2000f / 32768f

@@ -28,10 +28,12 @@ class RideSummaryJsonTest {
         gaps = 2,
         heatmap = List(RideHeatmap.CELLS) { index -> if (index == 17) 42.5f else 0f },
         chart = listOf(
-            RideChartPoint(elapsedMs = 0L, leanDeg = -12f, speedKmh = 50f),
-            RideChartPoint(elapsedMs = 5_000L, leanDeg = 18f, speedKmh = null),
-            RideChartPoint(elapsedMs = 10_000L, leanDeg = 0f, speedKmh = 72f)
-        )
+            RideChartPoint(elapsedMs = 0L, leanDeg = -12f, speedKmh = 50f, pitchDeg = -5f),
+            RideChartPoint(elapsedMs = 5_000L, leanDeg = 18f, speedKmh = null, pitchDeg = null),
+            RideChartPoint(elapsedMs = 10_000L, leanDeg = 0f, speedKmh = 72f, pitchDeg = 14f)
+        ),
+        startLocation = RideGeoPoint(40.416775, -3.703790),
+        endLocation = RideGeoPoint(40.453400, -3.688300)
     )
 
     @Test
@@ -60,6 +62,9 @@ class RideSummaryJsonTest {
         assertEquals(original.closedBySos, decoded.closedBySos)
         assertEquals(original.heatmap, decoded.heatmap)
         assertEquals(original.chart, decoded.chart)
+        assertEquals(original.startLocation, decoded.startLocation)
+        assertEquals(original.endLocation, decoded.endLocation)
+        assertTrue(decoded.hasRouteLocations)
     }
 
     @Test
@@ -74,6 +79,9 @@ class RideSummaryJsonTest {
         assertEquals(0f, decoded.heatmap.sum(), 0.001f)
         assertEquals(emptyList<RideChartPoint>(), decoded.chart)
         assertFalse(decoded.closedBySos)
+        assertEquals(null, decoded.startLocation)
+        assertEquals(null, decoded.endLocation)
+        assertFalse(decoded.hasRouteLocations)
     }
 
     @Test
@@ -86,8 +94,15 @@ class RideSummaryJsonTest {
 
     @Test
     fun csvRowLeavesSpeedEmptyWhenThereIsNoFix() {
-        assertEquals("500,12.345,50.00", RideCsv.row(RideBucket(500L, 12.345f, 50f)))
-        assertEquals("1000,-8.500,", RideCsv.row(RideBucket(1_000L, -8.5f, null)))
+        assertEquals(
+            "500,12.345,50.00,7.500",
+            RideCsv.row(RideBucket(500L, 12.345f, 50f, 7.5f))
+        )
+        assertEquals(
+            "1000,-8.500,,-3.250",
+            RideCsv.row(RideBucket(1_000L, -8.5f, null, -3.25f))
+        )
+        assertEquals("1500,-8.500,,", RideCsv.row(RideBucket(1_500L, -8.5f, null)))
     }
 
     @Test

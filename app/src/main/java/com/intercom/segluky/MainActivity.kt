@@ -333,6 +333,7 @@ class MainActivity : ComponentActivity() {
             if (!SafetyStateStore.snapshot.value.phase.locksCriticalSettings()) {
                 sosActionsEnabled = enabled
                 repository.setSosActionsEnabled(enabled)
+                Wt9011Controller.onReconnectPolicyChanged(context)
                 if (enabled &&
                     contacts.any(EmergencyContact::callEnabled) &&
                     !hasCallPermission(context)
@@ -560,8 +561,6 @@ class MainActivity : ComponentActivity() {
                     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
                     val tempAccent = if (isDark) Color(0xFFFFB74D) else Color(0xFFE65100)
                     val headingAccent = if (isDark) Color(0xFF4FC3F7) else Color(0xFF0277BD)
-                    val sensorReady = quickMode == QuickMode.MOTO && wt9011.functional
-                    val rideRecording by RideRecorder.state.collectAsStateWithLifecycle()
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -629,11 +628,9 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         }
-                        // Si se corta el sensor con una grabacion en curso,
-                        // el boton sigue visible para poder abrir y detener.
-                        if (quickMode == QuickMode.MOTO &&
-                            (sensorReady || rideRecording.active)
-                        ) {
+                        // En MOTO el boton esta siempre para poder ver el
+                        // historial sin el sensor; grabar sigue pidiendo el WT9011.
+                        if (quickMode == QuickMode.MOTO) {
                             RideEntryButton(onClick = { screen = AppScreen.RIDES })
                         }
                     }
@@ -1467,6 +1464,37 @@ private fun openBluetoothSettings(context: Context) {
 private fun historyText(versionLabel: String): String = buildString {
     appendLine("Version instalada: $versionLabel")
     appendLine()
+    appendLine("2.42s - Grafica del recorrido: el eje X vuelve a negativo arriba y positivo abajo; " +
+        "el eje Y se queda con positivo (cabeceo) arriba y negativo (culeo) abajo.")
+    appendLine("2.41s - Grafica del recorrido invertida en el eje vertical: positivo (derecha/cabeceo) " +
+        "arriba y negativo (izquierda/culeo) abajo, para inclinacion y cabeceo.")
+    appendLine("2.40s - El boton de Google Maps del recorrido pasa a llamarse VER EN GOOGLE MAPS.")
+    appendLine("2.39s - La linea de cabeceo (eje Y) de la grafica del recorrido es discontinua para " +
+        "distinguirla de la inclinacion lateral.")
+    appendLine("2.38s - La grafica del recorrido anade la linea de cabeceo (eje Y) con colores " +
+        "0-10 verde, 10-20 amarillo y 20+ rojo; la grabacion guarda pitch_deg en el CSV y JSON.")
+    appendLine("2.37s - Al grabar con el monitor apagado ya no se reinicia la calibracion del WT9011 " +
+        "si el sensor estaba conectado y calibrado en la vista previa; los datos empiezan al momento.")
+    appendLine("2.36s - Las reconexiones del WT9011 solo se intentan con MONITOR ON o SOS ON; " +
+        "con ambos apagados la vista previa de MOTO conecta una vez pero no insiste si se pierde.")
+    appendLine("2.35s - Si se pierde el WT9011, la app sigue reintentando cada periodo (2, 5, 10 y " +
+        "30 s) mientras el monitor o MOTO sigan activos, y recalibra al recuperar el enlace.")
+    appendLine("2.34s - Arreglado COMPARTIR CSV: el selector de Android no heredaba el flag " +
+        "para abrirse desde el contexto de la app y mostraba No se pudo compartir el CSV.")
+    appendLine("2.33s - Nuevo boton en el recorrido para compartir inicio y fin en Google Maps. " +
+        "Al grabar con GPS activo se guardan la primera y la ultima coordenada; los recorridos " +
+        "antiguos sin coordenadas muestran el boton desactivado.")
+    appendLine("2.32s - En la grafica de Recorridos la velocidad pasa de puntos grises a una " +
+        "linea azul fina, con escala derecha autoajustable a la velocidad maxima y valores intermedios.")
+    appendLine("2.31s - La barra UMBRAL CABECEO empieza en 25 grados (antes 35) para avisar en " +
+        "subidas o bajadas de cuesta pronunciadas; el maximo y el valor por defecto siguen en 50.")
+    appendLine("2.30s - Tarjeta SENSOR DE VUELCO ordenada: angulos X/Y/Z, debajo UMBRAL DE VUELCO " +
+        "con su barra, despues UMBRAL CABECEO con su barra y al final la temperatura interna. " +
+        "Se retira RUMBO DEL SENSOR porque repetia el eje Z en otro formato.")
+    appendLine("2.29s - Los angulos X e Y del WT9011 se evaluan por separado, sin fusionarlos: " +
+        "el angulo Y es la inclinacion lateral (vuelco si supera el umbral en + o - durante 5 s) " +
+        "y el angulo X el cabeceo/culeo. Nueva barra selectora UMBRAL CABECEO (35-50 grados): " +
+        "al superarlo solo muestra la alerta CABECEO PELIGROSO, sin cuenta atras ni SOS.")
     appendLine("2.26s - El detalle del recorrido deja una sola grafica temporal: " +
         "0 de inclinacion en el centro, escala ±30 grados, misma gama de colores que las barras, " +
         "velocidad en puntos grises y zoom con dos dedos para ampliar una zona.")
@@ -3140,7 +3168,7 @@ private fun InstructionsScreen(
             UsageInstruction(
                 title = "4. Caida, orientacion y sensor de vuelco",
                 text = "Con MODO MOTO, un golpe fuerte deja el aviso en espera 15 s y la pantalla se enciende para que puedas cancelarlo. El SOS salta solo si el movil queda inclinado 55 grados o mas durante 4 s seguidos. Se cancela si vuelve a estar vertical, si el GPS marca 30 km/h o mas (sigues rodando) o si pasan esos 15 s. Si lo desactivas, cualquier golpe empieza la cuenta atras directamente. " +
-                    "El sensor WT9011DCL-BT50 solo aparece y funciona con TIPO DE VEHICULO en MOTO. Si lo tienes montado, entra en Configuracion > Sensores, pulsa BUSCAR, elige WT901BLE67 y CONECTAR. Con la moto vertical y quieta aprende la referencia (CALIBRAR); si esta en la pata de cabra espera a enderezarla. Cuando la inclinacion X/Y supera el umbral ajustable (35-50 grados; 50 por defecto) durante 5 s, abre la misma cuenta atras. Es una condicion independiente: no sustituye a la caida del movil, ni a la voz, ni al SOS manual. Las dos barras junto al SOS llevan la inclinacion: la X va encima, a todo el ancho, con su valor debajo, a la izquierda; la Y sube pegada a la derecha de la X hasta tocarla, con su valor al pie, hacia la izquierda. En las barras X e Y: verde 0-15 grados, amarillo 15-20, naranja 20-25 y rojo desde 25 hasta el umbral. En MODO Moto, la pantalla principal muestra ademas TEMP a la izquierda de MODO (temperatura interna del sensor) y RUMBO a la derecha (rumbo magnetico del sensor con su magnetometro); se enlazan al abrir la pantalla, sin necesidad de arrancar el monitor, para comprobar la conexion. Con el sensor conectado y calibrado aparece debajo de MODO el boton RECORRIDO: abre el perfil de inclinaciones por recorrido, con mapa de calor de velocidad e inclinacion. La grabacion es manual y el CSV se queda en el telefono."
+                    "El sensor WT9011DCL-BT50 solo aparece y funciona con TIPO DE VEHICULO en MOTO. Si lo tienes montado, entra en Configuracion > Sensores, pulsa BUSCAR, elige WT901BLE67 y CONECTAR. Con la moto vertical y quieta aprende la referencia (CALIBRAR); si esta en la pata de cabra espera a enderezarla. Cuando la inclinacion lateral (angulo Y) supera en valor absoluto el umbral ajustable (35-50 grados; 50 por defecto) durante 5 s, abre la misma cuenta atras. El cabeceo/culeo (angulo X) tiene su propio UMBRAL CABECEO (25-50 grados; 50 por defecto): al superarlo en valor absoluto solo muestra la alerta CABECEO PELIGROSO, sin cuenta atras ni SOS. Los ejes no se mezclan: el angulo Y es el ladeo lateral (negativo a la izquierda, positivo a la derecha) y el angulo X el cabeceo/culeo. Es una condicion independiente: no sustituye a la caida del movil, ni a la voz, ni al SOS manual. Las dos barras junto al SOS llevan la inclinacion: la X va encima, a todo el ancho, con su valor debajo, a la izquierda; la Y sube pegada a la derecha de la X hasta tocarla, con su valor al pie, hacia la izquierda. En las barras X e Y: verde 0-15 grados, amarillo 15-20, naranja 20-25 y rojo desde 25 hasta el umbral. En MODO Moto, la pantalla principal muestra ademas TEMP a la izquierda de MODO (temperatura interna del sensor) y RUMBO a la derecha (rumbo magnetico del sensor con su magnetometro); se enlazan al abrir la pantalla, sin necesidad de arrancar el monitor, para comprobar la conexion. En MODO Moto, debajo de MODO, el boton PERFIL INCLINACIÓN DEL RECORRIDO sigue visible aunque no haya sensor para poder ver el historial; grabar exige el WT9011 conectado y calibrado. El detalle muestra una grafica temporal de inclinacion y velocidad. La grabacion es manual y el CSV se queda en el telefono."
             )
         }
         item {
@@ -3446,6 +3474,14 @@ private fun Wt9011Card() {
             )
         )
     }
+    var pitchThreshold by remember(state.pitchThresholdDegrees) {
+        mutableStateOf(
+            state.pitchThresholdDegrees.coerceIn(
+                Wt9011Settings.MIN_PITCH_THRESHOLD_DEGREES,
+                Wt9011Settings.MAX_PITCH_THRESHOLD_DEGREES
+            )
+        )
+    }
 
     LaunchedEffect(Unit) { Wt9011Controller.refreshSettings(context) }
 
@@ -3516,7 +3552,7 @@ private fun Wt9011Card() {
         Wt9011Status.CALIBRATING -> "CALIBRANDO"
         Wt9011Status.READY -> if (state.monitoring) "VIGILANDO" else "LISTO"
         Wt9011Status.NO_DATA -> "SIN DATOS"
-        Wt9011Status.ERROR -> if (state.savedDeviceFailed) "SIN RESPUESTA" else "ERROR"
+        Wt9011Status.ERROR -> "ERROR"
     }
     val tone = when (state.status) {
         Wt9011Status.READY,
@@ -3550,7 +3586,9 @@ private fun Wt9011Card() {
         tone = effectiveTone,
         description = "Solo se activa en MODO MOTO. Condicion independiente: no sustituye a " +
             "CAIDA / ORIENTACION ni a los golpes del movil. Se monta en la moto con el eje Z hacia " +
-            "arriba; la inclinacion se mide con X e Y y el rumbo con el magnetometro.",
+            "arriba; la inclinacion lateral (angulo Y) dispara vuelco al superar su umbral en + o -, " +
+            "el cabeceo (angulo X) solo muestra CABECEO PELIGROSO al superar el suyo y el rumbo usa " +
+            "el magnetometro.",
         onStatusClick = if (state.enabled && !bluetoothOn) {
             { openBluetoothSettings(context) }
         } else {
@@ -3589,42 +3627,22 @@ private fun Wt9011Card() {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (state.savedDeviceFailed) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { scan() },
-                        modifier = Modifier.weight(2f),
-                        contentPadding = CompactButtonPadding
-                    ) { TightButtonLabel("BUSCAR OTRO") }
-                    OutlinedButton(
-                        onClick = { Wt9011Controller.disconnect() },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = CompactButtonPadding
-                    ) { TightButtonLabel("CORTAR") }
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
-                    onClick = { connectSavedOrScan() },
-                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { scan() },
+                    modifier = Modifier.weight(1f),
                     contentPadding = CompactButtonPadding
-                ) { TightButtonLabel("REINTENTAR EL MISMO SENSOR") }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { scan() },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = CompactButtonPadding
-                    ) { TightButtonLabel("BUSCAR") }
-                    Button(
-                        onClick = { connectSavedOrScan() },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = CompactButtonPadding
-                    ) { TightButtonLabel("CONECTAR") }
-                    OutlinedButton(
-                        onClick = { Wt9011Controller.disconnect() },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = CompactButtonPadding
-                    ) { TightButtonLabel("CORTAR") }
-                }
+                ) { TightButtonLabel("BUSCAR") }
+                Button(
+                    onClick = { connectSavedOrScan() },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = CompactButtonPadding
+                ) { TightButtonLabel("CONECTAR") }
+                OutlinedButton(
+                    onClick = { Wt9011Controller.disconnect() },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = CompactButtonPadding
+                ) { TightButtonLabel("CORTAR") }
             }
             OutlinedButton(
                 onClick = {
@@ -3664,34 +3682,26 @@ private fun Wt9011Card() {
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SensorAxisReading("X", state.ax, Modifier.weight(1f))
-                SensorAxisReading("Y", state.ay, Modifier.weight(1f))
-                SensorAxisReading("Z", state.az, Modifier.weight(1f))
+                SensorAngleReading("X · CABECEO", state.sensorAngleXDegrees, Modifier.weight(1f))
+                SensorAngleReading("Y · INCLINACIÓN", state.sensorAngleYDegrees, Modifier.weight(1f))
+                SensorAngleReading("Z · RUMBO", state.sensorAngleZDegrees, Modifier.weight(1f))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SensorMetric(
-                    label = "INCLINACION X/Y",
-                    value = state.tiltDegrees?.let { "${it.toInt()}°" } ?: "—",
-                    modifier = Modifier.weight(1f)
-                )
-                SensorMetric(
-                    label = "UMBRAL",
-                    value = "${threshold.toInt()}°",
-                    modifier = Modifier.weight(1f)
+            if (state.pitchAlert) {
+                Text(
+                    "CABECEO PELIGROSO",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Tone.BAD.soft)
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    color = Tone.BAD.text,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
                 )
             }
-            SensorMetric(
-                label = "TEMPERATURA INTERNA",
-                value = state.tempC?.let { String.format(Locale.US, "%.1f °C", it) } ?: "—",
-                modifier = Modifier.fillMaxWidth()
-            )
-            SensorMetric(
-                label = "RUMBO DEL SENSOR",
-                value = state.yawDegrees?.let { String.format(Locale.US, "%.0f°", it) } ?: "—",
-                modifier = Modifier.fillMaxWidth()
-            )
             Text(
-                "UMBRAL DE VUELCO",
+                "UMBRAL DE VUELCO · ${threshold.toInt()}°",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -3714,9 +3724,40 @@ private fun Wt9011Card() {
                 }
             )
             Text(
-                "En las barras X e Y: verde 0-15°, amarillo 15-20°, naranja 20-25° y rojo " +
-                    "desde 25° hasta el umbral. El umbral se ajusta entre 35° y 50°; la condicion " +
-                    "se evalua con 5 s sostenidos y no depende de CAIDA / ORIENTACION.",
+                "UMBRAL CABECEO · ${pitchThreshold.toInt()}°",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Slider(
+                value = pitchThreshold,
+                onValueChange = { value ->
+                    pitchThreshold = value.roundToInt()
+                        .coerceIn(
+                            Wt9011Settings.MIN_PITCH_THRESHOLD_DEGREES.toInt(),
+                            Wt9011Settings.MAX_PITCH_THRESHOLD_DEGREES.toInt()
+                        )
+                        .toFloat()
+                },
+                valueRange = Wt9011Settings.MIN_PITCH_THRESHOLD_DEGREES..
+                    Wt9011Settings.MAX_PITCH_THRESHOLD_DEGREES,
+                steps = (Wt9011Settings.MAX_PITCH_THRESHOLD_DEGREES -
+                    Wt9011Settings.MIN_PITCH_THRESHOLD_DEGREES).toInt() - 1,
+                onValueChangeFinished = {
+                    Wt9011Controller.setPitchThreshold(context, pitchThreshold)
+                    SafetyStateStore.log("Umbral de cabeceo: ${pitchThreshold.toInt()} grados")
+                }
+            )
+            SensorMetric(
+                label = "TEMPERATURA INTERNA",
+                value = state.tempC?.let { String.format(Locale.US, "%.1f °C", it) } ?: "—",
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                "Vuelco: la inclinacion lateral (angulo Y) supera + o - el umbral durante 5 s y abre el SOS. " +
+                    "Cabeceo: el angulo X supera + o - su umbral y solo muestra la alerta CABECEO PELIGROSO, " +
+                    "sin cuenta atras ni SOS. En las barras X e Y: verde 0-15°, amarillo 15-20°, naranja " +
+                    "20-25° y rojo desde 25°. El umbral de vuelco se ajusta entre 35° y 50°; el de " +
+                    "cabeceo, entre 25° y 50°.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -3725,7 +3766,7 @@ private fun Wt9011Card() {
 }
 
 @Composable
-private fun SensorAxisReading(label: String, value: Float?, modifier: Modifier = Modifier) {
+private fun SensorAngleReading(label: String, value: Float?, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(
             label,
@@ -3733,7 +3774,7 @@ private fun SensorAxisReading(label: String, value: Float?, modifier: Modifier =
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            value?.let { String.format(Locale.US, "%+.2f g", it) } ?: "—",
+            value?.let { String.format(Locale.US, "%+.1f°", it) } ?: "—",
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Bold
         )
@@ -4552,11 +4593,12 @@ private fun SosPanel(
         1 -> "faltan menos de 15 grados"
         else -> "correcto"
     }
-    // El eje X del sensor va invertido respecto al lado de la moto: se muestra
-    // con el signo cambiado para que la flecha siga la inclinacion real.
-    val displayX = wt9011.axisXDegrees?.let { -it }
-    val displayMaxX = wt9011.minAxisXDegrees?.let { -it }
-    val displayMinX = wt9011.maxAxisXDegrees?.let { -it }
+    // La barra X usa el angulo Y (Pitch) del WT9011, con el mismo signo que
+    // WitMotion: negativo a la izquierda y positivo a la derecha.
+    val displayX = wt9011.axisXDegrees
+    val displayMaxX = wt9011.maxAxisXDegrees
+    val displayMinX = wt9011.minAxisXDegrees
+    // La barra Y usa el angulo X (Roll): +cabeceo / -culeo.
     val displayY = wt9011.axisYDegrees
     val displayMaxY = wt9011.maxAxisYDegrees
     val displayMinY = wt9011.minAxisYDegrees
@@ -4685,12 +4727,13 @@ private fun SosPanel(
                     axisAngle = displayY,
                     maxAngle = displayMaxY,
                     minAngle = displayMinY,
-                    threshold = wt9011.thresholdDegrees,
+                    threshold = wt9011.pitchThresholdDegrees,
                     showTilt = showTilt,
                     tiltColor = yColor,
                     description = if (showTilt) {
-                        "Eje Y: ${displayY?.toInt() ?: 0} grados, $tiltDescription; " +
-                            "maximo ${displayMaxY?.toInt() ?: 0}, minimo ${displayMinY?.toInt() ?: 0} grados"
+                        "Eje Y (cabeceo): ${displayY?.toInt() ?: 0} grados" +
+                            (if (wt9011.pitchAlert) ", CABECEO PELIGROSO" else "") +
+                            "; maximo ${displayMaxY?.toInt() ?: 0}, minimo ${displayMinY?.toInt() ?: 0} grados"
                     } else {
                         "Eje Y sin datos"
                     },
@@ -4700,6 +4743,20 @@ private fun SosPanel(
                         .padding(end = 2.dp, top = X_MARKER_ABOVE + AXIS_BAR_HEIGHT)
                 )
             }
+        }
+        if (showSensorBars && wt9011.pitchAlert) {
+            Text(
+                "CABECEO PELIGROSO",
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Tone.BAD.soft)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                color = Tone.BAD.text,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }

@@ -1,8 +1,9 @@
 SHA-256 DE LAS APK ARCHIVADAS - Segu-Luky
 ==========================================
 
-Se conserva unicamente la version actual. Las versiones retiradas del arbol, con
-sus hashes, estan en HISTORICO-RETIRADO.txt; sus APKs siguen en el historial de git.
+Se conservan la version actual y la anterior disponible. Las versiones retiradas
+del arbol, con sus hashes, estan en HISTORICO-RETIRADO.txt; sus APKs siguen en el
+historial de git.
 
 Comprobar un archivo descargado:
   Windows: certutil -hashfile "Segu-Luky-<version>.apk" SHA256
@@ -11,6 +12,7 @@ Comprobar un archivo descargado:
 
 Un SHA-256 distinto significa que el archivo no es el publicado.
 
+291606029dd7c76bdfea9dba23ad15ac1cc932796ae87198c320efde3bc2c976  Segu-Luky-2.42s.apk  (5321876 bytes)
 a504da856f29430bbf5dded1f00bd696950b2e2ec88fdaf7efd537dc6b2a2828  Segu-Luky-2.27s.apk  (5313224 bytes)
 
 Detalle de permisos, destinos de red y por que avisa Play Protect:

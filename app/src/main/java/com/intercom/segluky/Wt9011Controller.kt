@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.ArrayDeque
 import java.util.UUID
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 enum class Wt9011Status {
@@ -58,23 +59,26 @@ data class Wt9011Device(
 data class Wt9011State(
     val status: Wt9011Status = Wt9011Status.OFF,
     val detail: String = "",
-    /** El sensor guardado no responde; hay que buscar otro. */
-    val savedDeviceFailed: Boolean = false,
     val deviceName: String = "",
     val deviceAddress: String = "",
     val enabled: Boolean = true,
     val thresholdDegrees: Float = Wt9011Settings.DEFAULT_THRESHOLD_DEGREES,
-    val tiltDegrees: Float? = null,
+    val pitchThresholdDegrees: Float = Wt9011Settings.DEFAULT_PITCH_THRESHOLD_DEGREES,
+    /** Eje X horizontal: Pitch del sensor (-izquierda / +derecha). */
     val axisXDegrees: Float? = null,
+    /** Eje Y vertical: Roll del sensor (+cabeceo / -culeo). */
     val axisYDegrees: Float? = null,
-    /** Extremos de inclinacion X/Y desde la ultima calibracion (con signo). */
+    /** Extremos de inclinacion lateral y cabeceo desde la ultima calibracion. */
     val maxAxisXDegrees: Float? = null,
     val minAxisXDegrees: Float? = null,
     val maxAxisYDegrees: Float? = null,
     val minAxisYDegrees: Float? = null,
-    val ax: Float? = null,
-    val ay: Float? = null,
-    val az: Float? = null,
+    /** El cabeceo supera su umbral: solo alerta CABECEO PELIGROSO. */
+    val pitchAlert: Boolean = false,
+    /** Angulos de actitud del WT9011 en grados (X cabeceo, Y inclinacion, Z rumbo). */
+    val sensorAngleXDegrees: Float? = null,
+    val sensorAngleYDegrees: Float? = null,
+    val sensorAngleZDegrees: Float? = null,
     /** Rumbo magnetico del sensor (angulo Z en 9 ejes), 0-360. */
     val yawDegrees: Float? = null,
     /** Temperatura interna del modulo, leida del registro 0x40. */
@@ -94,12 +98,13 @@ data class Wt9011State(
     val functional: Boolean
         get() = enabled && status == Wt9011Status.READY && calibrated
 
-    /** Estado del semaforo de inclinacion: 0 correcto, 1 cerca, 2 SOS. */
+    /** Estado del semaforo de vuelco lateral: 0 correcto, 1 cerca, 2 SOS. */
     val tiltLevel: Int
         get() {
-            val tilt = tiltDegrees ?: return 0
-            if (tilt >= thresholdDegrees) return 2
-            if (tilt >= thresholdDegrees - YELLOW_BAND_DEGREES) return 1
+            val lateral = axisXDegrees ?: return 0
+            val angle = abs(lateral)
+            if (angle >= thresholdDegrees) return 2
+            if (angle >= thresholdDegrees - YELLOW_BAND_DEGREES) return 1
             return 0
         }
 
@@ -109,9 +114,7 @@ data class Wt9011State(
 }
 
 data class Wt9011Fall(
-    val tiltDegrees: Float,
-    val axisXDegrees: Float,
-    val axisYDegrees: Float,
+    val leanDegrees: Float,
     val thresholdDegrees: Float
 )
 
@@ -128,6 +131,7 @@ object Wt9011Controller {
 
     private const val SCAN_TIMEOUT_MS = 12_000L
     private const val DESCRIPTOR_TIMEOUT_MS = 2_500L
+    private const val CONNECT_TIMEOUT_MS = 15_000L
     private const val NO_DATA_MS = 2_500L
     private const val CONFIG_SETTLE_MS = 350L
     private const val TEMPERATURE_FIRST_MS = 2_000L
@@ -150,11 +154,12 @@ object Wt9011Controller {
     var onFall: ((Wt9011Fall) -> Unit)? = null
 
     /**
-     * Muestra de balanceo relativa a la calibracion para el perfil de recorrido.
-     * Se entrega a la frecuencia del sensor (~50 Hz) y en el hilo principal; el
-     * grabador la reduce a 2 Hz. No interviene en la deteccion de vuelco.
+     * Muestra de inclinacion lateral y cabeceo relativos a la calibracion para
+     * el perfil de recorrido. Se entrega a la frecuencia del sensor (~50 Hz) y
+     * en el hilo principal; el grabador la reduce a 2 Hz. No interviene en la
+     * deteccion de vuelco.
      */
-    var onLeanSample: ((timestampMs: Long, leanDegrees: Float) -> Unit)? = null
+    var onLeanSample: ((timestampMs: Long, leanDegrees: Float, pitchDegrees: Float) -> Unit)? = null
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -167,9 +172,6 @@ object Wt9011Controller {
     private var monitoring = false
     /** Enlace mantenido solo para ver la temperatura con el monitor parado. */
     private var preview = false
-    /** Fallos seguidos del sensor guardado antes de dejar de reintentar. */
-    private var connectionFailures = 0
-    private var savedDeviceSuspended = false
     private var connectedNotified = false
     private var scanning = false
     private var reconnectAttempts = 0
@@ -239,7 +241,26 @@ object Wt9011Controller {
     private val reconnectRunnable = Runnable {
         val context = applicationContext ?: return@Runnable
         if (!wanted || gatt != null) return@Runnable
+        if (!reconnectAllowed()) {
+            stopReconnectForPolicy()
+            return@Runnable
+        }
         openGatt(context, device, resetAttempts = false)
+    }
+
+    /**
+     * Si el GATT se queda colgado intentando conectar, se cierra y se pasa al
+     * siguiente intento periodico en vez de dejar el enlace bloqueado.
+     */
+    private val connectTimeoutRunnable = Runnable {
+        if (!wanted || connectedNotified || gatt == null) return@Runnable
+        closeGatt()
+        if (reconnectAllowed()) {
+            publish(Wt9011Status.CONNECTING, "Sin enlace; reintentando con el sensor...")
+            scheduleReconnect()
+        } else {
+            stopReconnectForPolicy()
+        }
     }
 
     private val temperaturePoll = object : Runnable {
@@ -306,14 +327,18 @@ object Wt9011Controller {
     fun refreshSettings(context: Context) {
         applicationContext = context.applicationContext
         val saved = Wt9011Settings.loadDevice(context)
+        val threshold = Wt9011Settings.loadThreshold(context)
+        val pitchThreshold = Wt9011Settings.loadPitchThreshold(context)
         device = saved
         _state.value = _state.value.copy(
             deviceName = saved.name,
             deviceAddress = saved.address,
             enabled = Wt9011Settings.loadEnabled(context),
-            thresholdDegrees = Wt9011Settings.loadThreshold(context)
+            thresholdDegrees = threshold,
+            pitchThresholdDegrees = pitchThreshold
         )
-        tiltWatch.setThreshold(Wt9011Settings.loadThreshold(context))
+        tiltWatch.setThreshold(threshold)
+        tiltWatch.setPitchThreshold(pitchThreshold)
     }
 
     @Synchronized
@@ -412,12 +437,9 @@ object Wt9011Controller {
         }
         device = target
         Wt9011Settings.saveDevice(context, target)
-        connectionFailures = 0
-        savedDeviceSuspended = false
         _state.value = _state.value.copy(
             deviceName = target.name,
-            deviceAddress = target.address,
-            savedDeviceFailed = false
+            deviceAddress = target.address
         )
         wanted = true
         reconnectAttempts = 0
@@ -431,8 +453,6 @@ object Wt9011Controller {
     @Synchronized
     fun disconnect() {
         wanted = false
-        connectionFailures = 0
-        savedDeviceSuspended = false
         maxAxisX = null
         minAxisX = null
         maxAxisY = null
@@ -446,17 +466,16 @@ object Wt9011Controller {
         _state.value = _state.value.copy(
             status = Wt9011Status.OFF,
             detail = "Desconectado",
-            savedDeviceFailed = false,
-            tiltDegrees = null,
+            pitchAlert = false,
             axisXDegrees = null,
             axisYDegrees = null,
             maxAxisXDegrees = null,
             minAxisXDegrees = null,
             maxAxisYDegrees = null,
             minAxisYDegrees = null,
-            ax = null,
-            ay = null,
-            az = null,
+            sensorAngleXDegrees = null,
+            sensorAngleYDegrees = null,
+            sensorAngleZDegrees = null,
             yawDegrees = null,
             tempC = null,
             calibrated = false,
@@ -478,12 +497,53 @@ object Wt9011Controller {
         refreshSettings(context)
         preview = active
         if (active) {
-            if (savedDeviceSuspended) return
             if (_state.value.enabled && device.address.isNotBlank() && gatt == null) {
                 connect(context, device)
             }
         } else if (!monitoring) {
             disconnect()
+        }
+    }
+
+    /**
+     * Las reconexiones automaticas solo se hacen con MONITOR ON o SOS ON. La
+     * vista previa de MOTO puede conectar una vez, pero si se pierde el enlace
+     * con ambos interruptores apagados no se insiste.
+     */
+    private fun reconnectAllowed(): Boolean {
+        if (monitoring) return true
+        val context = applicationContext ?: return false
+        return runCatching { ContactsRepository(context).areSosActionsEnabled() }
+            .getOrDefault(false)
+    }
+
+    private fun stopReconnectForPolicy() {
+        wanted = false
+        handler.removeCallbacks(reconnectRunnable)
+        handler.removeCallbacks(connectTimeoutRunnable)
+        publish(
+            Wt9011Status.ERROR,
+            "Sin enlace. Activa MONITOR ON o SOS ON para reintentar."
+        )
+    }
+
+    /** La pantalla principal avisa cuando cambia el interruptor SOS ON/OFF. */
+    @Synchronized
+    fun onReconnectPolicyChanged(context: Context) {
+        applicationContext = context.applicationContext
+        if (!reconnectAllowed()) {
+            if (!monitoring && gatt == null) {
+                handler.removeCallbacks(reconnectRunnable)
+                handler.removeCallbacks(connectTimeoutRunnable)
+                if (wanted || _state.value.status == Wt9011Status.CONNECTING) {
+                    stopReconnectForPolicy()
+                }
+            }
+            return
+        }
+        if ((monitoring || preview) && _state.value.enabled &&
+            device.address.isNotBlank() && gatt == null) {
+            connect(context, device)
         }
     }
 
@@ -495,20 +555,22 @@ object Wt9011Controller {
         monitoring = active
         _state.value = _state.value.copy(monitoring = active)
         if (active) {
-            connectionFailures = 0
-            savedDeviceSuspended = false
             maxAxisX = null
             minAxisX = null
             maxAxisY = null
             minAxisY = null
             _state.value = _state.value.copy(
-                savedDeviceFailed = false,
                 maxAxisXDegrees = null,
                 minAxisXDegrees = null,
                 maxAxisYDegrees = null,
                 minAxisYDegrees = null
             )
-            tiltWatch.calibrate()
+            // Si el enlace ya viene de la vista previa y estaba calibrado, no
+            // se reinicia la calibracion: el grabador recibe datos al momento.
+            // Si no habia enlace, connect() crea un tiltWatch limpio y calibra.
+            if (gatt == null) {
+                tiltWatch.calibrate()
+            }
             if (_state.value.enabled && device.address.isNotBlank() && gatt == null) {
                 connect(context, device)
             }
@@ -524,7 +586,7 @@ object Wt9011Controller {
         _state.value = _state.value.copy(enabled = enabled)
         if (!enabled) {
             disconnect()
-        } else if ((monitoring || preview) && !savedDeviceSuspended &&
+        } else if ((monitoring || preview) &&
             device.address.isNotBlank() && gatt == null) {
             connect(context, device)
         }
@@ -542,6 +604,17 @@ object Wt9011Controller {
     }
 
     @Synchronized
+    fun setPitchThreshold(context: Context, degrees: Float) {
+        val value = degrees.coerceIn(
+            Wt9011Settings.MIN_PITCH_THRESHOLD_DEGREES,
+            Wt9011Settings.MAX_PITCH_THRESHOLD_DEGREES
+        )
+        Wt9011Settings.savePitchThreshold(context, value)
+        tiltWatch.setPitchThreshold(value)
+        _state.value = _state.value.copy(pitchThresholdDegrees = value)
+    }
+
+    @Synchronized
     fun calibrate(force: Boolean = false) {
         tiltWatch.calibrate(force)
         fallEmitted = false
@@ -553,7 +626,7 @@ object Wt9011Controller {
             status = if (wanted) Wt9011Status.CALIBRATING else _state.value.status,
             detail = if (wanted) "Calibrando: deja la moto quieta y vertical" else _state.value.detail,
             calibrated = false,
-            tiltDegrees = null,
+            pitchAlert = false,
             axisXDegrees = null,
             axisYDegrees = null,
             maxAxisXDegrees = null,
@@ -574,14 +647,26 @@ object Wt9011Controller {
             publish(Wt9011Status.ERROR, "Direccion BLE no valida.")
             return false
         }
-        if (resetAttempts) reconnectAttempts = 0
+        if (resetAttempts) {
+            reconnectAttempts = 0
+            handler.removeCallbacks(reconnectRunnable)
+        }
         connectedNotified = false
-        gatt = remote.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
-        if (gatt == null) {
-            publish(Wt9011Status.ERROR, "No se pudo abrir la conexion con el sensor.")
-            scheduleReconnect()
+        val opened = runCatching {
+            remote.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        }.getOrNull()
+        gatt = opened
+        if (opened == null) {
+            if (reconnectAllowed()) {
+                publish(Wt9011Status.CONNECTING, "Sin enlace; reintentando con el sensor...")
+                scheduleReconnect()
+            } else {
+                stopReconnectForPolicy()
+            }
             return false
         }
+        handler.removeCallbacks(connectTimeoutRunnable)
+        handler.postDelayed(connectTimeoutRunnable, CONNECT_TIMEOUT_MS)
         return true
     }
 
@@ -592,8 +677,12 @@ object Wt9011Controller {
             parser = Wt9011Parser { SystemClock.elapsedRealtimeNanos() }
             parser.registerListener = { register -> onRegisterFrame(register) }
         }
-        tiltWatch = Wt9011TiltWatch(Wt9011Settings.loadThreshold(context))
+        tiltWatch = Wt9011TiltWatch(
+            thresholdDegrees = Wt9011Settings.loadThreshold(context),
+            pitchThresholdDegrees = Wt9011Settings.loadPitchThreshold(context)
+        )
         tiltWatch.setThreshold(_state.value.thresholdDegrees)
+        tiltWatch.setPitchThreshold(_state.value.pitchThresholdDegrees)
         configQueue.clear()
         configInFlight = false
         lastSampleAt = 0L
@@ -609,6 +698,7 @@ object Wt9011Controller {
         lastUiPublishAt = 0L
         _state.value = _state.value.copy(
             tempC = null,
+            pitchAlert = false,
             maxAxisXDegrees = null,
             minAxisXDegrees = null,
             maxAxisYDegrees = null,
@@ -619,6 +709,7 @@ object Wt9011Controller {
     private fun closeGatt() {
         descriptorTimeout?.let { handler.removeCallbacks(it) }
         descriptorTimeout = null
+        handler.removeCallbacks(connectTimeoutRunnable)
         handler.removeCallbacks(noDataCheck)
         handler.removeCallbacks(temperaturePoll)
         connectedNotified = false
@@ -634,47 +725,14 @@ object Wt9011Controller {
 
     private fun scheduleReconnect() {
         if (!wanted) return
+        if (!reconnectAllowed()) {
+            stopReconnectForPolicy()
+            return
+        }
         val delay = RECONNECT_DELAYS_MS[reconnectAttempts.coerceIn(0, RECONNECT_DELAYS_MS.lastIndex)]
         reconnectAttempts++
         handler.removeCallbacks(reconnectRunnable)
         handler.postDelayed(reconnectRunnable, delay)
-    }
-
-    /**
-     * Dos fallos seguidos del sensor guardado: se deja de reintentar y se pide
-     * buscar otro. No se vuelve a conectar solo hasta que el usuario pulse
-     * BUSCAR/CONECTAR o arranque el monitor.
-     */
-    private fun giveUpOnSavedDevice() {
-        wanted = false
-        savedDeviceSuspended = true
-        handler.removeCallbacks(reconnectRunnable)
-        handler.removeCallbacks(noDataCheck)
-        handler.removeCallbacks(temperaturePoll)
-        closeGatt()
-        resetSession()
-        _state.value = _state.value.copy(
-            status = Wt9011Status.ERROR,
-            detail = "Este sensor no responde. BUSCAR OTRO",
-            savedDeviceFailed = true,
-            tiltDegrees = null,
-            axisXDegrees = null,
-            axisYDegrees = null,
-            maxAxisXDegrees = null,
-            minAxisXDegrees = null,
-            maxAxisYDegrees = null,
-            minAxisYDegrees = null,
-            ax = null,
-            ay = null,
-            az = null,
-            yawDegrees = null,
-            tempC = null,
-            calibrated = false,
-            hz = 0,
-            frames = 0L,
-            updatedAtMs = System.currentTimeMillis()
-        )
-        logIfMonitoring("SENSOR DE VUELCO: el sensor guardado no responde; hay que buscar otro")
     }
 
     private fun stopScanInternal() {
@@ -713,7 +771,6 @@ object Wt9011Controller {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             if (g !== gatt) return
             if (status == BluetoothGatt.GATT_SUCCESS && newState == BluetoothProfile.STATE_CONNECTED) {
-                reconnectAttempts = 0
                 connectedAt = SystemClock.elapsedRealtime()
                 lastSampleAt = 0L
                 noDataLogged = false
@@ -726,18 +783,15 @@ object Wt9011Controller {
                 val wasConnected = connectedNotified
                 closeGatt()
                 if (wanted) {
-                    if (!wasConnected) {
-                        connectionFailures++
-                        if (connectionFailures >= 2) {
-                            giveUpOnSavedDevice()
-                            return
-                        }
-                    } else {
-                        connectionFailures = 0
+                    if (wasConnected) {
                         logIfMonitoring("SENSOR DE VUELCO: enlace perdido; reintentando")
                     }
-                    publish(Wt9011Status.CONNECTING, "Sin enlace; reintentando con el sensor...")
-                    scheduleReconnect()
+                    if (reconnectAllowed()) {
+                        publish(Wt9011Status.CONNECTING, "Sin enlace; reintentando con el sensor...")
+                        scheduleReconnect()
+                    } else {
+                        stopReconnectForPolicy()
+                    }
                 } else {
                     publish(Wt9011Status.OFF, "Desconectado")
                 }
@@ -818,8 +872,8 @@ object Wt9011Controller {
         private fun markConnected(g: BluetoothGatt) {
             if (connectedNotified) return
             connectedNotified = true
-            connectionFailures = 0
-            savedDeviceSuspended = false
+            reconnectAttempts = 0
+            handler.removeCallbacks(connectTimeoutRunnable)
             descriptorTimeout?.let { handler.removeCallbacks(it) }
             descriptorTimeout = null
             connectedAt = SystemClock.elapsedRealtime()
@@ -827,8 +881,7 @@ object Wt9011Controller {
                 status = Wt9011Status.CALIBRATING,
                 detail = "Sensor conectado; configurando y calibrando",
                 deviceName = device.name,
-                deviceAddress = device.address,
-                savedDeviceFailed = false
+                deviceAddress = device.address
             )
             logIfMonitoring("SENSOR DE VUELCO: conectado (${device.label})")
             // La cola de comandos y el temporizador viven en el hilo principal.
@@ -1002,28 +1055,27 @@ object Wt9011Controller {
         }
 
         val reading = tiltWatch.feed(
-            ax = sample.ax,
-            ay = sample.ay,
-            az = sample.az,
-            gx = sample.gx,
-            gy = sample.gy,
-            gz = sample.gz,
+            angleXDegrees = sample.angleX,
+            angleYDegrees = sample.angleY,
+            gyroDps = sample.gyroModuleDps,
             timestamp = now
         )
         if (reading.calibrated) {
-            val leanX = reading.leanXDegrees
-            if (leanX != null) {
-                runCatching { onLeanSample?.invoke(now, leanX) }
+            val lateral = reading.axisXDegrees
+            val pitch = reading.axisYDegrees
+            if (lateral != null && pitch != null) {
+                runCatching { onLeanSample?.invoke(now, lateral, pitch) }
             }
         }
         val levelStatus = when {
             !reading.calibrated -> Wt9011Status.CALIBRATING
             else -> Wt9011Status.READY
         }
+        val lateralAbs = reading.axisXDegrees?.let { abs(it) }
         val newLevel = when {
-            reading.tiltDegrees == null -> 0
-            reading.tiltDegrees >= tiltWatch.thresholdDegrees -> 2
-            reading.tiltDegrees >= tiltWatch.thresholdDegrees - Wt9011State.YELLOW_BAND_DEGREES -> 1
+            lateralAbs == null -> 0
+            lateralAbs >= tiltWatch.thresholdDegrees -> 2
+            lateralAbs >= tiltWatch.thresholdDegrees - Wt9011State.YELLOW_BAND_DEGREES -> 1
             else -> 0
         }
         val current = _state.value
@@ -1041,26 +1093,34 @@ object Wt9011Controller {
         val shouldPublish = now - lastUiPublishAt >= 200L ||
             reading.calibrated != current.calibrated ||
             newLevel != current.tiltLevel ||
+            reading.pitchAlert != current.pitchAlert ||
             levelStatus != current.status
+        if (reading.pitchAlert && !current.pitchAlert) {
+            val pitch = reading.axisYDegrees ?: 0f
+            logIfMonitoring(
+                "CABECEO PELIGROSO: ${pitch.toInt()} grados " +
+                    "(umbral ${tiltWatch.pitchThresholdDegrees.toInt()} grados)"
+            )
+        }
         if (shouldPublish) {
             lastUiPublishAt = now
             _state.value = current.copy(
                 status = levelStatus,
                 detail = if (reading.calibrated) {
-                    "Enlace correcto; inclinacion X/Y en vivo"
+                    "Enlace correcto; inclinacion lateral y cabeceo en vivo"
                 } else {
                     "Calibrando: deja la moto quieta y vertical"
                 },
-                tiltDegrees = reading.tiltDegrees,
                 axisXDegrees = reading.axisXDegrees,
                 axisYDegrees = reading.axisYDegrees,
+                pitchAlert = reading.pitchAlert,
                 maxAxisXDegrees = maxAxisX,
                 minAxisXDegrees = minAxisX,
                 maxAxisYDegrees = maxAxisY,
                 minAxisYDegrees = minAxisY,
-                ax = sample.ax,
-                ay = sample.ay,
-                az = sample.az,
+                sensorAngleXDegrees = sample.angleX,
+                sensorAngleYDegrees = sample.angleY,
+                sensorAngleZDegrees = sample.angleZ,
                 yawDegrees = Wt9011Parser.headingFromYaw(sample.angleZ),
                 calibrated = reading.calibrated,
                 frames = parser.frames,
@@ -1072,9 +1132,7 @@ object Wt9011Controller {
             if (!fallEmitted && monitoring && _state.value.enabled) {
                 fallEmitted = true
                 val fall = Wt9011Fall(
-                    tiltDegrees = reading.tiltDegrees ?: 0f,
-                    axisXDegrees = reading.axisXDegrees ?: 0f,
-                    axisYDegrees = reading.axisYDegrees ?: 0f,
+                    leanDegrees = reading.axisXDegrees ?: 0f,
                     thresholdDegrees = tiltWatch.thresholdDegrees
                 )
                 onFall?.invoke(fall)
